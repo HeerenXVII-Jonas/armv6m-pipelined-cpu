@@ -1,0 +1,239 @@
+// A benchmark: a small bytecode interpreter (a stack machine) running a
+// program that adds up the Collatz sequence lengths of 1 through 12.
+//
+// The bytecode is a const array, so it's in Code, and the interpreter
+// reads it as data while it fetches its own instructions from Code too.
+// The interpreter's operand stack and variables are in SRAM. It stores:
+//
+//   0x2000_0000  the pass word, 0x600D600D (0xBAD0BAD0 if a check failed)
+//   0x2000_0004  the bytecode program's result: the total of the lengths
+//   0x2000_0008  how many bytecode instructions the interpreter ran
+
+@00000000
+// Vector_Table:
+00 40 00 20  // .word 0x20004000
+4D 00 00 00  // .word 0x0000004d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+8D 00 00 00  // .word 0x0000008d
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+// _start:
+0A 48        // ldr   r0, [pc, #40]
+0B 49        // ldr   r1, [pc, #44]
+0B 4A        // ldr   r2, [pc, #44]
+03 E0        // b.n   5c <_start+0x10>
+13 68        // ldr   r3, [r2, #0]
+03 60        // str   r3, [r0, #0]
+04 30        // adds  r0, #4
+04 32        // adds  r2, #4
+88 42        // cmp   r0, r1
+F9 D3        // bcc.n 54 <_start+0x8>
+08 48        // ldr   r0, [pc, #32]
+09 49        // ldr   r1, [pc, #36]
+00 23        // movs  r3, #0
+01 E0        // b.n   6c <_start+0x20>
+03 60        // str   r3, [r0, #0]
+04 30        // adds  r0, #4
+88 42        // cmp   r0, r1
+FB D3        // bcc.n 68 <_start+0x1c>
+00 F0 76 F8  // bl    160 <main>
+00 DE        // udf   #0
+00 00        // .short 0x0000
+10 00 00 20  // .word 0x20000010
+10 00 00 20  // .word 0x20000010
+2C 02 00 00  // .word 0x0000022c
+10 00 00 20  // .word 0x20000010
+64 00 00 20  // .word 0x20000064
+// Default_Handler:
+00 DE        // udf   #0
+00 DE        // udf   #0
+// run.constprop.0:
+00 22        // movs  r2, #0
+F0 B5        // push  {r4, r5, r6, r7, lr}
+2D 48        // ldr   r0, [pc, #180]
+2E 4C        // ldr   r4, [pc, #184]
+85 B0        // sub   sp, #20
+21 68        // ldr   r1, [r4, #0]
+01 90        // str   r0, [sp, #4]
+2D 48        // ldr   r0, [pc, #180]
+2D 4B        // ldr   r3, [pc, #180]
+2E 4E        // ldr   r6, [pc, #184]
+01 31        // adds  r1, #1
+02 90        // str   r0, [sp, #8]
+01 98        // ldr   r0, [sp, #4]
+80 5C        // ldrb  r0, [r0, r2]
+09 28        // cmp   r0, #9
+47 D8        // bhi.n 140 <run.constprop.0+0xb0>
+00 F0 88 F8  // bl    1c4 <__gnu_thumb1_case_uqi>
+05 0A 10 17  // .word 0x17100a05
+20 27 2E 35  // .word 0x352e2720
+3D 44        // .short 0x443d
+25 48        // ldr   r0, [pc, #148]
+80 5C        // ldrb  r0, [r0, r2]
+01 C3        // stmia r3!, {r0}
+02 32        // adds  r2, #2
+21 E0        // b.n   10c <run.constprop.0+0x7c>
+22 4F        // ldr   r7, [pc, #136]
+24 48        // ldr   r0, [pc, #144]
+BF 5C        // ldrb  r7, [r7, r2]
+BF 00        // lsls  r7, r7, #2
+38 58        // ldr   r0, [r7, r0]
+F6 E7        // b.n   c2 <run.constprop.0+0x32>
+1F 48        // ldr   r0, [pc, #124]
+04 3B        // subs  r3, #4
+80 5C        // ldrb  r0, [r0, r2]
+1F 68        // ldr   r7, [r3, #0]
+80 00        // lsls  r0, r0, #2
+87 51        // str   r7, [r0, r6]
+F0 E7        // b.n   c4 <run.constprop.0+0x34>
+1F 1F        // subs  r7, r3, #4
+08 3B        // subs  r3, #8
+38 68        // ldr   r0, [r7, #0]
+1D 68        // ldr   r5, [r3, #0]
+40 19        // adds  r0, r0, r5
+18 60        // str   r0, [r3, #0]
+01 32        // adds  r2, #1
+3B 00        // movs  r3, r7
+0B E0        // b.n   10c <run.constprop.0+0x7c>
+1F 1F        // subs  r7, r3, #4
+38 68        // ldr   r0, [r7, #0]
+08 3B        // subs  r3, #8
+05 00        // movs  r5, r0
+18 68        // ldr   r0, [r3, #0]
+68 43        // muls  r0, r5
+F4 E7        // b.n   ec <run.constprop.0+0x5c>
+1F 1F        // subs  r7, r3, #4
+38 68        // ldr   r0, [r7, #0]
+01 32        // adds  r2, #1
+40 08        // lsrs  r0, r0, #1
+38 60        // str   r0, [r7, #0]
+01 31        // adds  r1, #1
+CB E7        // b.n   a8 <run.constprop.0+0x18>
+01 25        // movs  r5, #1
+1F 1F        // subs  r7, r3, #4
+38 68        // ldr   r0, [r7, #0]
+52 19        // adds  r2, r2, r5
+28 40        // ands  r0, r5
+38 60        // str   r0, [r7, #0]
+F6 E7        // b.n   10c <run.constprop.0+0x7c>
+1F 1F        // subs  r7, r3, #4
+08 3B        // subs  r3, #8
+38 68        // ldr   r0, [r7, #0]
+1D 68        // ldr   r5, [r3, #0]
+45 1B        // subs  r5, r0, r5
+68 42        // negs  r0, r5
+68 41        // adcs  r0, r5
+DE E7        // b.n   ec <run.constprop.0+0x5c>
+04 3B        // subs  r3, #4
+18 68        // ldr   r0, [r3, #0]
+00 28        // cmp   r0, #0
+C6 D1        // bne.n c4 <run.constprop.0+0x34>
+07 48        // ldr   r0, [pc, #28]
+82 5C        // ldrb  r2, [r0, r2]
+E7 E7        // b.n   10c <run.constprop.0+0x7c>
+02 98        // ldr   r0, [sp, #8]
+FB E7        // b.n   138 <run.constprop.0+0xa8>
+06 4B        // ldr   r3, [pc, #24]
+21 60        // str   r1, [r4, #0]
+18 68        // ldr   r0, [r3, #0]
+05 B0        // add   sp, #20
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+C0 46        // nop
+D8 01 00 00  // .word 0x000001d8
+10 00 00 20  // .word 0x20000010
+D9 01 00 00  // .word 0x000001d9
+24 00 00 20  // .word 0x20000024
+14 00 00 20  // .word 0x20000014
+// main:
+70 B5        // push  {r4, r5, r6, lr}
+FF F7 95 FF  // bl    90 <run.constprop.0>
+01 21        // movs  r1, #1
+00 23        // movs  r3, #0
+0C 00        // movs  r4, r1
+03 25        // movs  r5, #3
+0A 00        // movs  r2, r1
+06 E0        // b.n   180 <main+0x20>
+22 42        // tst   r2, r4
+02 D0        // beq.n 17c <main+0x1c>
+6A 43        // muls  r2, r5
+01 33        // adds  r3, #1
+01 32        // adds  r2, #1
+52 08        // lsrs  r2, r2, #1
+01 33        // adds  r3, #1
+01 2A        // cmp   r2, #1
+F6 D1        // bne.n 172 <main+0x12>
+89 18        // adds  r1, r1, r2
+0D 29        // cmp   r1, #13
+F1 D1        // bne.n 16e <main+0xe>
+09 4A        // ldr   r2, [pc, #36]
+1B 1A        // subs  r3, r3, r0
+10 60        // str   r0, [r2, #0]
+08 4A        // ldr   r2, [pc, #32]
+00 20        // movs  r0, #0
+11 68        // ldr   r1, [r2, #0]
+08 4A        // ldr   r2, [pc, #32]
+11 60        // str   r1, [r2, #0]
+5A 1E        // subs  r2, r3, #1
+93 41        // sbcs  r3, r2
+07 4A        // ldr   r2, [pc, #28]
+5B 42        // negs  r3, r3
+13 40        // ands  r3, r2
+06 4A        // ldr   r2, [pc, #24]
+9B 18        // adds  r3, r3, r2
+80 22        // movs  r2, #128
+92 05        // lsls  r2, r2, #22
+13 60        // str   r3, [r2, #0]
+70 BD        // pop   {r4, r5, r6, pc}
+04 00 00 20  // .word 0x20000004
+10 00 00 20  // .word 0x20000010
+08 00 00 20  // .word 0x20000008
+C3 5A C3 5A  // .word 0x5ac35ac3
+0D 60 0D 60  // .word 0x600d600d
+// __gnu_thumb1_case_uqi:
+02 B4        // push  {r1}
+71 46        // mov   r1, lr
+49 08        // lsrs  r1, r1, #1
+49 00        // lsls  r1, r1, #1
+09 5C        // ldrb  r1, [r1, r0]
+49 00        // lsls  r1, r1, #1
+8E 44        // add   lr, r1
+02 BC        // pop   {r1}
+70 47        // bx    lr
+C0 46        // nop
+// program:
+// The initial values of the initialized globals (.data), which
+// startup.s copies to SRAM:
+00 00 02 00  // .word 0x00020000
+00 01 02 01  // .word 0x01020100
+01 01 00 0D  // .word 0x0d000101
+07 08 11 0A  // .word 0x0a110807
+00 01 01 02  // .word 0x02010100
+02 00 00 02  // .word 0x02000002
+03 01 02 00  // .word 0x00020103
+01 07 08 22  // .word 0x22080701
+09 43 01 02  // .word 0x02014309
+06 08 34 01  // .word 0x01340806
+02 00 03 04  // .word 0x04030002
+00 01 03 02  // .word 0x02030100
+02 09 39 0A  // .word 0x0a390902
+01 02 05 02  // .word 0x02050201
+02 01 03 00  // .word 0x00030102
+01 03 02 03  // .word 0x03020301
+09 19 0A 01  // .word 0x010a1909
+00 01 03 03  // .word 0x03030100
+02 00 01 01  // .word 0x01010002
+00 01 03 02  // .word 0x02030100
+01 09 08 00  // .word 0x00080901

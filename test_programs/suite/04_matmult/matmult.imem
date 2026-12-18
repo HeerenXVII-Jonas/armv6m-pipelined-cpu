@@ -1,0 +1,212 @@
+// A benchmark: multiply two 16x16 matrices of 32-bit integers, C = A x B.
+//
+// A and B are filled with small pseudo-random numbers; the product is
+// computed the textbook way (row of A times column of B), so B is read
+// down its columns, 64 bytes apart. Then the program checks C two ways:
+// each row of C must sum to that row of A times B's row sums. It stores:
+//
+//   0x2000_0000  the pass word, 0x600D600D (0xBAD0BAD0 if a check failed)
+//   0x2000_0004  a checksum of C
+//
+// The three matrices are 1 KiB each, one after another.
+
+@00000000
+// Vector_Table:
+00 40 00 20  // .word 0x20004000
+4D 00 00 00  // .word 0x0000004d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+8D 00 00 00  // .word 0x0000008d
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+// _start:
+0A 48        // ldr   r0, [pc, #40]
+0B 49        // ldr   r1, [pc, #44]
+0B 4A        // ldr   r2, [pc, #44]
+03 E0        // b.n   5c <_start+0x10>
+13 68        // ldr   r3, [r2, #0]
+03 60        // str   r3, [r0, #0]
+04 30        // adds  r0, #4
+04 32        // adds  r2, #4
+88 42        // cmp   r0, r1
+F9 D3        // bcc.n 54 <_start+0x8>
+08 48        // ldr   r0, [pc, #32]
+09 49        // ldr   r1, [pc, #36]
+00 23        // movs  r3, #0
+01 E0        // b.n   6c <_start+0x20>
+03 60        // str   r3, [r0, #0]
+04 30        // adds  r0, #4
+88 42        // cmp   r0, r1
+FB D3        // bcc.n 68 <_start+0x1c>
+00 F0 32 F8  // bl    d8 <main>
+00 DE        // udf   #0
+00 00        // .short 0x0000
+10 00 00 20  // .word 0x20000010
+10 00 00 20  // .word 0x20000010
+D0 01 00 00  // .word 0x000001d0
+10 00 00 20  // .word 0x20000010
+10 00 00 20  // .word 0x20000010
+// Default_Handler:
+00 DE        // udf   #0
+00 DE        // udf   #0
+// multiply.constprop.0:
+F0 B5        // push  {r4, r5, r6, r7, lr}
+0D 4B        // ldr   r3, [pc, #52]
+00 22        // movs  r2, #0
+0C E0        // b.n   b2 <multiply.constprop.0+0x22>
+10 CE        // ldmia r6!, {r4}
+27 00        // movs  r7, r4
+6C 58        // ldr   r4, [r5, r1]
+40 31        // adds  r1, #64
+7C 43        // muls  r4, r7
+00 19        // adds  r0, r0, r4
+08 4C        // ldr   r4, [pc, #32]
+A1 42        // cmp   r1, r4
+F6 D1        // bne.n 98 <multiply.constprop.0+0x8>
+01 32        // adds  r2, #1
+E8 50        // str   r0, [r5, r3]
+10 2A        // cmp   r2, #16
+05 D0        // beq.n be <multiply.constprop.0+0x2e>
+06 49        // ldr   r1, [pc, #24]
+00 20        // movs  r0, #0
+5E 18        // adds  r6, r3, r1
+95 00        // lsls  r5, r2, #2
+05 49        // ldr   r1, [pc, #20]
+EC E7        // b.n   98 <multiply.constprop.0+0x8>
+05 4A        // ldr   r2, [pc, #20]
+40 33        // adds  r3, #64
+93 42        // cmp   r3, r2
+E6 D1        // bne.n 94 <multiply.constprop.0+0x4>
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+00 18 00 20  // .word 0x20001800
+00 F8 FF FF  // .word 0xfffff800
+00 14 00 20  // .word 0x20001400
+00 1C 00 20  // .word 0x20001c00
+// main:
+00 20        // movs  r0, #0
+8D 23        // movs  r3, #141
+F0 B5        // push  {r4, r5, r6, r7, lr}
+34 4D        // ldr   r5, [pc, #208]
+93 B0        // sub   sp, #76
+00 21        // movs  r1, #0
+33 4E        // ldr   r6, [pc, #204]
+34 4A        // ldr   r2, [pc, #208]
+73 43        // muls  r3, r6
+9B 18        // adds  r3, r3, r2
+1F 0E        // lsrs  r7, r3, #24
+73 43        // muls  r3, r6
+31 4E        // ldr   r6, [pc, #196]
+02 01        // lsls  r2, r0, #4
+52 18        // adds  r2, r2, r1
+31 4C        // ldr   r4, [pc, #196]
+9B 19        // adds  r3, r3, r6
+92 00        // lsls  r2, r2, #2
+1E 0E        // lsrs  r6, r3, #24
+01 31        // adds  r1, #1
+17 51        // str   r7, [r2, r4]
+56 51        // str   r6, [r2, r5]
+10 29        // cmp   r1, #16
+ED D1        // bne.n e4 <main+0xc>
+01 30        // adds  r0, #1
+88 42        // cmp   r0, r1
+E9 D1        // bne.n e2 <main+0xa>
+FF F7 BF FF  // bl    90 <multiply.constprop.0>
+00 22        // movs  r2, #0
+02 AE        // add   r6, sp, #8
+00 21        // movs  r1, #0
+08 00        // movs  r0, r1
+17 01        // lsls  r7, r2, #4
+3B 18        // adds  r3, r7, r0
+9B 00        // lsls  r3, r3, #2
+EB 58        // ldr   r3, [r5, r3]
+01 30        // adds  r0, #1
+C9 18        // adds  r1, r1, r3
+10 28        // cmp   r0, #16
+F8 D1        // bne.n 11c <main+0x44>
+93 00        // lsls  r3, r2, #2
+01 32        // adds  r2, #1
+99 51        // str   r1, [r3, r6]
+82 42        // cmp   r2, r0
+F0 D1        // bne.n 116 <main+0x3e>
+00 25        // movs  r5, #0
+01 23        // movs  r3, #1
+28 00        // movs  r0, r5
+01 93        // str   r3, [sp, #4]
+00 21        // movs  r1, #0
+0E 00        // movs  r6, r1
+2F 01        // lsls  r7, r5, #4
+8A 00        // lsls  r2, r1, #2
+94 46        // mov   ip, r2
+7A 18        // adds  r2, r7, r1
+93 00        // lsls  r3, r2, #2
+62 46        // mov   r2, ip
+02 AC        // add   r4, sp, #8
+12 59        // ldr   r2, [r2, r4]
+01 31        // adds  r1, #1
+14 00        // movs  r4, r2
+19 4A        // ldr   r2, [pc, #100]
+D2 58        // ldr   r2, [r2, r3]
+62 43        // muls  r2, r4
+B6 18        // adds  r6, r6, r2
+10 29        // cmp   r1, #16
+F0 D1        // bne.n 142 <main+0x6a>
+00 21        // movs  r1, #0
+0A 00        // movs  r2, r1
+7C 18        // adds  r4, r7, r1
+A4 00        // lsls  r4, r4, #2
+23 00        // movs  r3, r4
+15 4C        // ldr   r4, [pc, #84]
+01 31        // adds  r1, #1
+1B 59        // ldr   r3, [r3, r4]
+9C 46        // mov   ip, r3
+1F 23        // movs  r3, #31
+D8 41        // rors  r0, r3
+63 46        // mov   r3, ip
+62 44        // add   r2, ip
+58 40        // eors  r0, r3
+10 29        // cmp   r1, #16
+F1 D1        // bne.n 164 <main+0x8c>
+92 1B        // subs  r2, r2, r6
+51 42        // negs  r1, r2
+4A 41        // adcs  r2, r1
+01 9B        // ldr   r3, [sp, #4]
+01 35        // adds  r5, #1
+13 40        // ands  r3, r2
+01 93        // str   r3, [sp, #4]
+10 2D        // cmp   r5, #16
+D4 D1        // bne.n 13c <main+0x64>
+0C 4A        // ldr   r2, [pc, #48]
+01 9B        // ldr   r3, [sp, #4]
+10 60        // str   r0, [r2, #0]
+0B 4A        // ldr   r2, [pc, #44]
+01 3B        // subs  r3, #1
+13 40        // ands  r3, r2
+0B 4A        // ldr   r2, [pc, #44]
+00 20        // movs  r0, #0
+9B 18        // adds  r3, r3, r2
+80 22        // movs  r2, #128
+92 05        // lsls  r2, r2, #22
+13 60        // str   r3, [r2, #0]
+13 B0        // add   sp, #76
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+C0 46        // nop
+00 14 00 20  // .word 0x20001400
+0D 66 19 00  // .word 0x0019660d
+5F F3 6E 3C  // .word 0x3c6ef35f
+00 10 00 20  // .word 0x20001000
+00 18 00 20  // .word 0x20001800
+04 00 00 20  // .word 0x20000004
+C3 5A C3 5A  // .word 0x5ac35ac3
+0D 60 0D 60  // .word 0x600d600d

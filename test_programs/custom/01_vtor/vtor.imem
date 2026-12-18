@@ -1,0 +1,576 @@
+// Comprehensive VTOR (0xE000_ED08) architectural verification:
+//   1. Reset value == 0 (including across warm resets via +RUNS=2)
+//   2. Full 25-bit TBLOFF ([31:7]) R/W & RES0 ([6:0]) masking
+//   3. Dynamic vector table relocation across multiple SRAM tables & Code table
+//   4. Relocated dispatch for SVCall (#11), HardFault (#3), PendSV (#14), SysTick (#15), IRQ1 (#17)
+//   5. Unaligned access to VTOR faults via relocated HardFault without corrupting VTOR
+
+@00000000
+// Vector_Table:
+00 40 00 20  // .word 0x20004000
+4D 00 00 00  // .word 0x0000004d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+51 01 00 00  // .word 0x00000151
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+// _start:
+0A 48        // ldr   r0, [pc, #40]
+0B 49        // ldr   r1, [pc, #44]
+0B 4A        // ldr   r2, [pc, #44]
+03 E0        // b.n   5c <_start+0x10>
+13 68        // ldr   r3, [r2, #0]
+03 60        // str   r3, [r0, #0]
+04 30        // adds  r0, #4
+04 32        // adds  r2, #4
+88 42        // cmp   r0, r1
+F9 D3        // bcc.n 54 <_start+0x8>
+08 48        // ldr   r0, [pc, #32]
+09 49        // ldr   r1, [pc, #36]
+00 23        // movs  r3, #0
+01 E0        // b.n   6c <_start+0x20>
+03 60        // str   r3, [r0, #0]
+04 30        // adds  r0, #4
+88 42        // cmp   r0, r1
+FB D3        // bcc.n 68 <_start+0x1c>
+00 F0 78 F8  // bl    164 <main>
+00 DE        // udf   #0
+00 00        // .short 0x0000
+10 00 00 20  // .word 0x20000010
+10 00 00 20  // .word 0x20000010
+80 05 00 00  // .word 0x00000580
+80 00 00 20  // .word 0x20000080
+88 01 00 20  // .word 0x20000188
+// Default_Handler:
+00 DE        // udf   #0
+00 DE        // udf   #0
+// svc_handler_a:
+83 23        // movs  r3, #131
+03 4A        // ldr   r2, [pc, #12]
+11 68        // ldr   r1, [r2, #0]
+4B 43        // muls  r3, r1
+A1 33        // adds  r3, #161
+13 60        // str   r3, [r2, #0]
+70 47        // bx    lr
+C0 46        // nop
+84 01 00 20  // .word 0x20000184
+// pendsv_handler_a:
+83 23        // movs  r3, #131
+03 4A        // ldr   r2, [pc, #12]
+11 68        // ldr   r1, [r2, #0]
+4B 43        // muls  r3, r1
+A2 33        // adds  r3, #162
+13 60        // str   r3, [r2, #0]
+70 47        // bx    lr
+C0 46        // nop
+84 01 00 20  // .word 0x20000184
+// systick_handler_a:
+83 23        // movs  r3, #131
+03 4A        // ldr   r2, [pc, #12]
+11 68        // ldr   r1, [r2, #0]
+4B 43        // muls  r3, r1
+A3 33        // adds  r3, #163
+13 60        // str   r3, [r2, #0]
+70 47        // bx    lr
+C0 46        // nop
+84 01 00 20  // .word 0x20000184
+// irq1_handler_a:
+02 22        // movs  r2, #2
+04 4B        // ldr   r3, [pc, #16]
+1A 60        // str   r2, [r3, #0]
+83 23        // movs  r3, #131
+03 4A        // ldr   r2, [pc, #12]
+11 68        // ldr   r1, [r2, #0]
+4B 43        // muls  r3, r1
+A4 33        // adds  r3, #164
+13 60        // str   r3, [r2, #0]
+70 47        // bx    lr
+0C 20 00 40  // .word 0x4000200c
+84 01 00 20  // .word 0x20000184
+// hardfault_handler_a:
+EF F3 08 80  // mrs   r0, MSP
+81 69        // ldr   r1, [r0, #24]
+02 31        // adds  r1, #2
+81 61        // str   r1, [r0, #24]
+02 4A        // ldr   r2, [pc, #8]
+13 68        // ldr   r3, [r2, #0]
+01 33        // adds  r3, #1
+13 60        // str   r3, [r2, #0]
+70 47        // bx    lr
+80 01 00 20  // .word 0x20000180
+// svc_handler_b:
+83 23        // movs  r3, #131
+03 4A        // ldr   r2, [pc, #12]
+11 68        // ldr   r1, [r2, #0]
+4B 43        // muls  r3, r1
+B1 33        // adds  r3, #177
+13 60        // str   r3, [r2, #0]
+70 47        // bx    lr
+C0 46        // nop
+84 01 00 20  // .word 0x20000184
+// pendsv_handler_b:
+83 23        // movs  r3, #131
+03 4A        // ldr   r2, [pc, #12]
+11 68        // ldr   r1, [r2, #0]
+4B 43        // muls  r3, r1
+B2 33        // adds  r3, #178
+13 60        // str   r3, [r2, #0]
+70 47        // bx    lr
+C0 46        // nop
+84 01 00 20  // .word 0x20000184
+// svc_handler_c:
+83 23        // movs  r3, #131
+03 4A        // ldr   r2, [pc, #12]
+11 68        // ldr   r1, [r2, #0]
+4B 43        // muls  r3, r1
+C1 33        // adds  r3, #193
+13 60        // str   r3, [r2, #0]
+70 47        // bx    lr
+C0 46        // nop
+84 01 00 20  // .word 0x20000184
+// pendsv_handler_c:
+83 23        // movs  r3, #131
+03 4A        // ldr   r2, [pc, #12]
+11 68        // ldr   r1, [r2, #0]
+4B 43        // muls  r3, r1
+C2 33        // adds  r3, #194
+13 60        // str   r3, [r2, #0]
+70 47        // bx    lr
+C0 46        // nop
+84 01 00 20  // .word 0x20000184
+// SVC_Handler:
+83 23        // movs  r3, #131
+03 4A        // ldr   r2, [pc, #12]
+11 68        // ldr   r1, [r2, #0]
+4B 43        // muls  r3, r1
+10 33        // adds  r3, #16
+13 60        // str   r3, [r2, #0]
+70 47        // bx    lr
+C0 46        // nop
+84 01 00 20  // .word 0x20000184
+// main:
+00 22        // movs  r2, #0
+F0 B5        // push  {r4, r5, r6, r7, lr}
+99 4B        // ldr   r3, [pc, #612]
+9A 4D        // ldr   r5, [pc, #616]
+1A 60        // str   r2, [r3, #0]
+2A 60        // str   r2, [r5, #0]
+99 4A        // ldr   r2, [pc, #612]
+11 68        // ldr   r1, [r2, #0]
+00 29        // cmp   r1, #0
+06 D0        // beq.n 186 <main+0x22>
+98 4B        // ldr   r3, [pc, #608]
+99 4A        // ldr   r2, [pc, #612]
+19 60        // str   r1, [r3, #0]
+04 3B        // subs  r3, #4
+1A 60        // str   r2, [r3, #0]
+00 DE        // udf   #0
+FE E7        // b.n   184 <main+0x20>
+01 21        // movs  r1, #1
+49 42        // negs  r1, r1
+11 60        // str   r1, [r2, #0]
+11 68        // ldr   r1, [r2, #0]
+08 00        // movs  r0, r1
+80 30        // adds  r0, #128
+06 D0        // beq.n 1a2 <main+0x3e>
+91 4B        // ldr   r3, [pc, #580]
+93 4A        // ldr   r2, [pc, #588]
+19 60        // str   r1, [r3, #0]
+04 3B        // subs  r3, #4
+1A 60        // str   r2, [r3, #0]
+00 DE        // udf   #0
+FE E7        // b.n   1a0 <main+0x3c>
+91 49        // ldr   r1, [pc, #580]
+91 48        // ldr   r0, [pc, #580]
+11 60        // str   r1, [r2, #0]
+11 68        // ldr   r1, [r2, #0]
+81 42        // cmp   r1, r0
+06 D0        // beq.n 1bc <main+0x58>
+8B 4B        // ldr   r3, [pc, #556]
+8F 4A        // ldr   r2, [pc, #572]
+19 60        // str   r1, [r3, #0]
+04 3B        // subs  r3, #4
+1A 60        // str   r2, [r3, #0]
+00 DE        // udf   #0
+FE E7        // b.n   1ba <main+0x56>
+8D 49        // ldr   r1, [pc, #564]
+8E 48        // ldr   r0, [pc, #568]
+11 60        // str   r1, [r2, #0]
+11 68        // ldr   r1, [r2, #0]
+81 42        // cmp   r1, r0
+06 D0        // beq.n 1d6 <main+0x72>
+84 4B        // ldr   r3, [pc, #528]
+8C 4A        // ldr   r2, [pc, #560]
+19 60        // str   r1, [r3, #0]
+04 3B        // subs  r3, #4
+1A 60        // str   r2, [r3, #0]
+00 DE        // udf   #0
+FE E7        // b.n   1d4 <main+0x70>
+07 21        // movs  r1, #7
+7F 27        // movs  r7, #127
+01 24        // movs  r4, #1
+38 00        // movs  r0, r7
+8C 40        // lsls  r4, r1
+20 43        // orrs  r0, r4
+10 60        // str   r0, [r2, #0]
+10 68        // ldr   r0, [r2, #0]
+84 42        // cmp   r4, r0
+06 D0        // beq.n 1f8 <main+0x94>
+7C 4B        // ldr   r3, [pc, #496]
+84 4A        // ldr   r2, [pc, #528]
+18 60        // str   r0, [r3, #0]
+04 3B        // subs  r3, #4
+1A 60        // str   r2, [r3, #0]
+00 DE        // udf   #0
+FE E7        // b.n   1f6 <main+0x92>
+01 31        // adds  r1, #1
+20 29        // cmp   r1, #32
+ED D1        // bne.n 1da <main+0x76>
+00 21        // movs  r1, #0
+11 60        // str   r1, [r2, #0]
+10 68        // ldr   r0, [r2, #0]
+88 42        // cmp   r0, r1
+07 D0        // beq.n 218 <main+0xb4>
+12 68        // ldr   r2, [r2, #0]
+74 4B        // ldr   r3, [pc, #464]
+1A 60        // str   r2, [r3, #0]
+7D 4A        // ldr   r2, [pc, #500]
+04 3B        // subs  r3, #4
+1A 60        // str   r2, [r3, #0]
+00 DE        // udf   #0
+FE E7        // b.n   216 <main+0xb2>
+00 DF        // svc   0
+19 68        // ldr   r1, [r3, #0]
+10 29        // cmp   r1, #16
+27 D1        // bne.n 270 <main+0x10c>
+79 4E        // ldr   r6, [pc, #484]
+7A 49        // ldr   r1, [pc, #488]
+7A 4C        // ldr   r4, [pc, #488]
+0E 50        // str   r6, [r1, r0]
+26 50        // str   r6, [r4, r0]
+04 30        // adds  r0, #4
+80 28        // cmp   r0, #128
+FA D1        // bne.n 226 <main+0xc2>
+78 4F        // ldr   r7, [pc, #480]
+79 48        // ldr   r0, [pc, #484]
+CF 62        // str   r7, [r1, #44]
+79 4F        // ldr   r7, [pc, #484]
+C8 60        // str   r0, [r1, #12]
+8F 63        // str   r7, [r1, #56]
+E0 60        // str   r0, [r4, #12]
+78 4F        // ldr   r7, [pc, #480]
+78 48        // ldr   r0, [pc, #480]
+79 4E        // ldr   r6, [pc, #484]
+CF 63        // str   r7, [r1, #60]
+E0 62        // str   r0, [r4, #44]
+78 4F        // ldr   r7, [pc, #480]
+79 48        // ldr   r0, [pc, #484]
+0E 60        // str   r6, [r1, #0]
+4F 64        // str   r7, [r1, #68]
+26 60        // str   r6, [r4, #0]
+A0 63        // str   r0, [r4, #56]
+11 60        // str   r1, [r2, #0]
+00 DF        // svc   0
+76 49        // ldr   r1, [pc, #472]
+18 68        // ldr   r0, [r3, #0]
+88 42        // cmp   r0, r1
+0F D0        // beq.n 280 <main+0x11c>
+1A 68        // ldr   r2, [r3, #0]
+5E 4B        // ldr   r3, [pc, #376]
+1A 60        // str   r2, [r3, #0]
+74 4A        // ldr   r2, [pc, #464]
+04 3B        // subs  r3, #4
+1A 60        // str   r2, [r3, #0]
+00 DE        // udf   #0
+FE E7        // b.n   26e <main+0x10a>
+1A 68        // ldr   r2, [r3, #0]
+5A 4B        // ldr   r3, [pc, #360]
+1A 60        // str   r2, [r3, #0]
+71 4A        // ldr   r2, [pc, #452]
+04 3B        // subs  r3, #4
+1A 60        // str   r2, [r3, #0]
+00 DE        // udf   #0
+FE E7        // b.n   27e <main+0x11a>
+80 21        // movs  r1, #128
+6F 4E        // ldr   r6, [pc, #444]
+49 05        // lsls  r1, r1, #21
+31 60        // str   r1, [r6, #0]
+BF F3 4F 8F  // dsb   sy
+BF F3 6F 8F  // isb   sy
+6C 49        // ldr   r1, [pc, #432]
+18 68        // ldr   r0, [r3, #0]
+88 42        // cmp   r0, r1
+07 D0        // beq.n 2a8 <main+0x144>
+1A 68        // ldr   r2, [r3, #0]
+50 4B        // ldr   r3, [pc, #320]
+1A 60        // str   r2, [r3, #0]
+6A 4A        // ldr   r2, [pc, #424]
+04 3B        // subs  r3, #4
+1A 60        // str   r2, [r3, #0]
+00 DE        // udf   #0
+FE E7        // b.n   2a6 <main+0x142>
+80 21        // movs  r1, #128
+C9 04        // lsls  r1, r1, #19
+31 60        // str   r1, [r6, #0]
+BF F3 4F 8F  // dsb   sy
+BF F3 6F 8F  // isb   sy
+65 49        // ldr   r1, [pc, #404]
+18 68        // ldr   r0, [r3, #0]
+88 42        // cmp   r0, r1
+07 D0        // beq.n 2ce <main+0x16a>
+1A 68        // ldr   r2, [r3, #0]
+46 4B        // ldr   r3, [pc, #280]
+1A 60        // str   r2, [r3, #0]
+62 4A        // ldr   r2, [pc, #392]
+04 3B        // subs  r3, #4
+1A 60        // str   r2, [r3, #0]
+00 DE        // udf   #0
+FE E7        // b.n   2cc <main+0x168>
+02 20        // movs  r0, #2
+60 4F        // ldr   r7, [pc, #384]
+61 49        // ldr   r1, [pc, #388]
+38 60        // str   r0, [r7, #0]
+0E 30        // adds  r0, #14
+08 60        // str   r0, [r1, #0]
+0F 38        // subs  r0, #15
+38 60        // str   r0, [r7, #0]
+5F 4F        // ldr   r7, [pc, #380]
+38 60        // str   r0, [r7, #0]
+18 68        // ldr   r0, [r3, #0]
+59 49        // ldr   r1, [pc, #356]
+88 42        // cmp   r0, r1
+0B D0        // beq.n 302 <main+0x19e>
+18 68        // ldr   r0, [r3, #0]
+5C 49        // ldr   r1, [pc, #368]
+88 42        // cmp   r0, r1
+09 D0        // beq.n 306 <main+0x1a2>
+1A 68        // ldr   r2, [r3, #0]
+39 4B        // ldr   r3, [pc, #228]
+1A 60        // str   r2, [r3, #0]
+5A 4A        // ldr   r2, [pc, #360]
+04 3B        // subs  r3, #4
+1A 60        // str   r2, [r3, #0]
+00 DE        // udf   #0
+FE E7        // b.n   300 <main+0x19c>
+C0 46        // nop
+ED E7        // b.n   2e2 <main+0x17e>
+17 68        // ldr   r7, [r2, #0]
+64 48        // ldr   r0, [pc, #400]
+00 21        // movs  r1, #0
+01 60        // str   r1, [r0, #0]
+80 21        // movs  r1, #128
+28 68        // ldr   r0, [r5, #0]
+89 05        // lsls  r1, r1, #22
+01 28        // cmp   r0, #1
+06 D0        // beq.n 326 <main+0x1c2>
+2A 68        // ldr   r2, [r5, #0]
+30 4B        // ldr   r3, [pc, #192]
+1A 60        // str   r2, [r3, #0]
+52 4B        // ldr   r3, [pc, #328]
+0B 60        // str   r3, [r1, #0]
+00 DE        // udf   #0
+FE E7        // b.n   324 <main+0x1c0>
+10 68        // ldr   r0, [r2, #0]
+B8 42        // cmp   r0, r7
+06 D0        // beq.n 33a <main+0x1d6>
+12 68        // ldr   r2, [r2, #0]
+2B 4B        // ldr   r3, [pc, #172]
+1A 60        // str   r2, [r3, #0]
+4E 4B        // ldr   r3, [pc, #312]
+0B 60        // str   r3, [r1, #0]
+00 DE        // udf   #0
+FE E7        // b.n   338 <main+0x1d4>
+14 60        // str   r4, [r2, #0]
+00 DF        // svc   0
+4C 48        // ldr   r0, [pc, #304]
+1C 68        // ldr   r4, [r3, #0]
+84 42        // cmp   r4, r0
+06 D0        // beq.n 354 <main+0x1f0>
+1A 68        // ldr   r2, [r3, #0]
+24 4B        // ldr   r3, [pc, #144]
+1A 60        // str   r2, [r3, #0]
+49 4B        // ldr   r3, [pc, #292]
+0B 60        // str   r3, [r1, #0]
+00 DE        // udf   #0
+FE E7        // b.n   352 <main+0x1ee>
+80 20        // movs  r0, #128
+40 05        // lsls  r0, r0, #21
+30 60        // str   r0, [r6, #0]
+BF F3 4F 8F  // dsb   sy
+BF F3 6F 8F  // isb   sy
+45 4C        // ldr   r4, [pc, #276]
+1D 68        // ldr   r5, [r3, #0]
+A5 42        // cmp   r5, r4
+06 D0        // beq.n 378 <main+0x214>
+1A 68        // ldr   r2, [r3, #0]
+1B 4B        // ldr   r3, [pc, #108]
+1A 60        // str   r2, [r3, #0]
+42 4B        // ldr   r3, [pc, #264]
+0B 60        // str   r3, [r1, #0]
+00 DE        // udf   #0
+FE E7        // b.n   376 <main+0x212>
+41 4C        // ldr   r4, [pc, #260]
+14 60        // str   r4, [r2, #0]
+15 68        // ldr   r5, [r2, #0]
+AC 42        // cmp   r4, r5
+06 D0        // beq.n 390 <main+0x22c>
+12 68        // ldr   r2, [r2, #0]
+15 4B        // ldr   r3, [pc, #84]
+1A 60        // str   r2, [r3, #0]
+3E 4B        // ldr   r3, [pc, #248]
+0B 60        // str   r3, [r1, #0]
+00 DE        // udf   #0
+FE E7        // b.n   38e <main+0x22a>
+00 DF        // svc   0
+3D 4A        // ldr   r2, [pc, #244]
+1C 68        // ldr   r4, [r3, #0]
+94 42        // cmp   r4, r2
+06 D0        // beq.n 3a8 <main+0x244>
+1A 68        // ldr   r2, [r3, #0]
+0F 4B        // ldr   r3, [pc, #60]
+1A 60        // str   r2, [r3, #0]
+3A 4B        // ldr   r3, [pc, #232]
+0B 60        // str   r3, [r1, #0]
+00 DE        // udf   #0
+FE E7        // b.n   3a6 <main+0x242>
+30 60        // str   r0, [r6, #0]
+BF F3 4F 8F  // dsb   sy
+BF F3 6F 8F  // isb   sy
+37 4A        // ldr   r2, [pc, #220]
+18 68        // ldr   r0, [r3, #0]
+90 42        // cmp   r0, r2
+06 D0        // beq.n 3c8 <main+0x264>
+1A 68        // ldr   r2, [r3, #0]
+07 4B        // ldr   r3, [pc, #28]
+1A 60        // str   r2, [r3, #0]
+34 4B        // ldr   r3, [pc, #208]
+0B 60        // str   r3, [r1, #0]
+00 DE        // udf   #0
+FE E7        // b.n   3c6 <main+0x262>
+33 4B        // ldr   r3, [pc, #204]
+00 20        // movs  r0, #0
+0B 60        // str   r3, [r1, #0]
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+84 01 00 20  // .word 0x20000184
+80 01 00 20  // .word 0x20000180
+08 ED 00 E0  // .word 0xe000ed08
+04 00 00 20  // .word 0x20000004
+01 00 D0 BA  // .word 0xbad00001
+02 00 D0 BA  // .word 0xbad00002
+7F 55 55 55  // .word 0x5555557f
+00 55 55 55  // .word 0x55555500
+03 00 D0 BA  // .word 0xbad00003
+FF AA AA AA  // .word 0xaaaaaaff
+80 AA AA AA  // .word 0xaaaaaa80
+04 00 D0 BA  // .word 0xbad00004
+05 00 D0 BA  // .word 0xbad00005
+06 00 D0 BA  // .word 0xbad00006
+8D 00 00 00  // .word 0x0000008d
+00 01 00 20  // .word 0x20000100
+80 00 00 20  // .word 0x20000080
+91 00 00 00  // .word 0x00000091
+E9 00 00 00  // .word 0x000000e9
+A5 00 00 00  // .word 0x000000a5
+B9 00 00 00  // .word 0x000000b9
+01 01 00 00  // .word 0x00000101
+00 40 00 20  // .word 0x20004000
+CD 00 00 00  // .word 0x000000cd
+15 01 00 00  // .word 0x00000115
+D1 08 00 00  // .word 0x000008d1
+08 00 D0 BA  // .word 0xbad00008
+07 00 D0 BA  // .word 0xbad00007
+04 ED 00 E0  // .word 0xe000ed04
+95 83 04 00  // .word 0x00048395
+09 00 D0 BA  // .word 0xbad00009
+E2 55 4F 02  // .word 0x024f55e2
+0A 00 D0 BA  // .word 0xbad0000a
+0C 20 00 40  // .word 0x4000200c
+08 20 00 40  // .word 0x40002008
+04 20 00 40  // .word 0x40002004
+4A F3 98 2E  // .word 0x2e98f34a
+0B 00 D0 BA  // .word 0xbad0000b
+0C 00 D0 BA  // .word 0xbad0000c
+0D 00 D0 BA  // .word 0xbad0000d
+8F 7F 44 D8  // .word 0xd8447f8f
+0E 00 D0 BA  // .word 0xbad0000e
+DF 46 0D AB  // .word 0xab0d46df
+0F 00 D0 BA  // .word 0xbad0000f
+00 05 00 00  // .word 0x00000500
+10 00 D0 BA  // .word 0xbad00010
+DE 44 CB 87  // .word 0x87cb44de
+11 00 D0 BA  // .word 0xbad00011
+5C 3E 04 7D  // .word 0x7d043e5c
+12 00 D0 BA  // .word 0xbad00012
+0D 60 0D 60  // .word 0x600d600d
+09 ED 00 E0  // .word 0xe000ed09
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+00 DE 00 DE  // .word 0xde00de00
+// vtable_code_c:
+// The initial values of the initialized globals (.data), which
+// startup.s copies to SRAM:
+00 40 00 20  // .word 0x20004000
+8D 00 00 00  // .word 0x0000008d
+00 00 00 00  // .word 0x00000000
+E9 00 00 00  // .word 0x000000e9
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+29 01 00 00  // .word 0x00000129
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+3D 01 00 00  // .word 0x0000013d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000

@@ -1,0 +1,245 @@
+// MULS (T1, A6.7.44): the low 32 bits of the product, N and Z from the result,
+// C and V left as they were. Checks products (overflow, signs, zero, Rd = Rn),
+// the flags, and forwarding: a load straight into a MUL, a MUL result used,
+// stored or multiplied again the next instruction, and a MUL loop.
+// Self-checking: stores 0x600D600D at 0x20000000 on success, 1 on failure.
+// No cycle assumptions.
+
+@00000000
+// Vector_Table:
+00 04 00 20  // .word 0x20000400
+4D 00 00 00  // .word 0x0000004d
+39 02 00 00  // .word 0x00000239
+39 02 00 00  // .word 0x00000239
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+39 02 00 00  // .word 0x00000239
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+39 02 00 00  // .word 0x00000239
+39 02 00 00  // .word 0x00000239
+39 02 00 00  // .word 0x00000239
+39 02 00 00  // .word 0x00000239
+39 02 00 00  // .word 0x00000239
+// __program_start:
+58 4C        // ldr   r4, [pc, #352]
+00 20        // movs  r0, #0
+20 60        // str   r0, [r4, #0]
+58 48        // ldr   r0, [pc, #352]
+58 49        // ldr   r1, [pc, #352]
+48 43        // muls  r0, r1
+58 4A        // ldr   r2, [pc, #352]
+90 42        // cmp   r0, r2
+00 D0        // beq.n 60 <__program_start+0x14>
+A3 E0        // b.n   1a8 <fail>
+57 48        // ldr   r0, [pc, #348]
+58 49        // ldr   r1, [pc, #352]
+48 43        // muls  r0, r1
+58 4A        // ldr   r2, [pc, #352]
+90 42        // cmp   r0, r2
+00 D0        // beq.n 6e <__program_start+0x22>
+9C E0        // b.n   1a8 <fail>
+57 48        // ldr   r0, [pc, #348]
+56 49        // ldr   r1, [pc, #344]
+48 43        // muls  r0, r1
+56 4A        // ldr   r2, [pc, #344]
+90 42        // cmp   r0, r2
+00 D0        // beq.n 7c <__program_start+0x30>
+95 E0        // b.n   1a8 <fail>
+55 48        // ldr   r0, [pc, #340]
+55 49        // ldr   r1, [pc, #340]
+48 43        // muls  r0, r1
+55 4A        // ldr   r2, [pc, #340]
+90 42        // cmp   r0, r2
+00 D0        // beq.n 8a <__program_start+0x3e>
+8E E0        // b.n   1a8 <fail>
+54 48        // ldr   r0, [pc, #336]
+54 49        // ldr   r1, [pc, #336]
+48 43        // muls  r0, r1
+51 4A        // ldr   r2, [pc, #324]
+90 42        // cmp   r0, r2
+00 D0        // beq.n 98 <__program_start+0x4c>
+87 E0        // b.n   1a8 <fail>
+52 48        // ldr   r0, [pc, #328]
+53 49        // ldr   r1, [pc, #332]
+48 43        // muls  r0, r1
+53 4A        // ldr   r2, [pc, #332]
+90 42        // cmp   r0, r2
+00 D0        // beq.n a6 <__program_start+0x5a>
+80 E0        // b.n   1a8 <fail>
+52 48        // ldr   r0, [pc, #328]
+51 49        // ldr   r1, [pc, #324]
+48 43        // muls  r0, r1
+48 4A        // ldr   r2, [pc, #288]
+90 42        // cmp   r0, r2
+00 D0        // beq.n b4 <__program_start+0x68>
+79 E0        // b.n   1a8 <fail>
+4F 48        // ldr   r0, [pc, #316]
+48 49        // ldr   r1, [pc, #288]
+48 43        // muls  r0, r1
+47 4A        // ldr   r2, [pc, #284]
+90 42        // cmp   r0, r2
+00 D0        // beq.n c2 <__program_start+0x76>
+72 E0        // b.n   1a8 <fail>
+4D 48        // ldr   r0, [pc, #308]
+4C 49        // ldr   r1, [pc, #304]
+48 43        // muls  r0, r1
+4C 4A        // ldr   r2, [pc, #304]
+90 42        // cmp   r0, r2
+00 D0        // beq.n d0 <__program_start+0x84>
+6B E0        // b.n   1a8 <fail>
+4B 48        // ldr   r0, [pc, #300]
+3F 49        // ldr   r1, [pc, #252]
+48 43        // muls  r0, r1
+4A 4A        // ldr   r2, [pc, #296]
+90 42        // cmp   r0, r2
+00 D0        // beq.n de <__program_start+0x92>
+64 E0        // b.n   1a8 <fail>
+49 48        // ldr   r0, [pc, #292]
+41 49        // ldr   r1, [pc, #260]
+48 43        // muls  r0, r1
+39 4A        // ldr   r2, [pc, #228]
+90 42        // cmp   r0, r2
+00 D0        // beq.n ec <__program_start+0xa0>
+5D E0        // b.n   1a8 <fail>
+46 4E        // ldr   r6, [pc, #280]
+47 4F        // ldr   r7, [pc, #284]
+77 43        // muls  r7, r6
+47 4A        // ldr   r2, [pc, #284]
+97 42        // cmp   r7, r2
+57 D1        // bne.n 1a8 <fail>
+36 48        // ldr   r0, [pc, #216]
+36 49        // ldr   r1, [pc, #216]
+80 42        // cmp   r0, r0
+48 43        // muls  r0, r1
+52 D1        // bne.n 1a8 <fail>
+51 D4        // bmi.n 1a8 <fail>
+50 D3        // bcc.n 1a8 <fail>
+4F D6        // bvs.n 1a8 <fail>
+39 4A        // ldr   r2, [pc, #228]
+2A 48        // ldr   r0, [pc, #168]
+2A 49        // ldr   r1, [pc, #168]
+53 1C        // adds  r3, r2, #1
+48 43        // muls  r0, r1
+49 D0        // beq.n 1a8 <fail>
+48 D4        // bmi.n 1a8 <fail>
+47 D2        // bcs.n 1a8 <fail>
+46 D7        // bvc.n 1a8 <fail>
+2A 28        // cmp   r0, #42
+44 D1        // bne.n 1a8 <fail>
+2F 4A        // ldr   r2, [pc, #188]
+30 48        // ldr   r0, [pc, #192]
+31 49        // ldr   r1, [pc, #196]
+93 18        // adds  r3, r2, r2
+48 43        // muls  r0, r1
+3E D5        // bpl.n 1a8 <fail>
+3D D0        // beq.n 1a8 <fail>
+3C D3        // bcc.n 1a8 <fail>
+3B D7        // bvc.n 1a8 <fail>
+00 20        // movs  r0, #0
+05 21        // movs  r1, #5
+48 43        // muls  r0, r1
+37 D1        // bne.n 1a8 <fail>
+36 48        // ldr   r0, [pc, #216]
+A0 60        // str   r0, [r4, #8]
+11 20        // movs  r0, #17
+A1 68        // ldr   r1, [r4, #8]
+48 43        // muls  r0, r1
+35 4A        // ldr   r2, [pc, #212]
+90 42        // cmp   r0, r2
+2F D1        // bne.n 1a8 <fail>
+34 48        // ldr   r0, [pc, #208]
+E0 60        // str   r0, [r4, #12]
+A0 68        // ldr   r0, [r4, #8]
+E1 68        // ldr   r1, [r4, #12]
+48 43        // muls  r0, r1
+33 4A        // ldr   r2, [pc, #204]
+90 42        // cmp   r0, r2
+27 D1        // bne.n 1a8 <fail>
+09 20        // movs  r0, #9
+07 21        // movs  r1, #7
+48 43        // muls  r0, r1
+42 1C        // adds  r2, r0, #1
+40 2A        // cmp   r2, #64
+21 D1        // bne.n 1a8 <fail>
+0D 20        // movs  r0, #13
+0B 21        // movs  r1, #11
+48 43        // muls  r0, r1
+20 61        // str   r0, [r4, #16]
+23 69        // ldr   r3, [r4, #16]
+8F 2B        // cmp   r3, #143
+1A D1        // bne.n 1a8 <fail>
+03 20        // movs  r0, #3
+40 43        // muls  r0, r0
+40 43        // muls  r0, r0
+40 43        // muls  r0, r0
+40 43        // muls  r0, r0
+29 4A        // ldr   r2, [pc, #164]
+90 42        // cmp   r0, r2
+12 D1        // bne.n 1a8 <fail>
+21 48        // ldr   r0, [pc, #132]
+21 49        // ldr   r1, [pc, #132]
+28 4A        // ldr   r2, [pc, #160]
+48 43        // muls  r0, r1
+50 43        // muls  r0, r2
+27 4B        // ldr   r3, [pc, #156]
+98 42        // cmp   r0, r3
+0A D1        // bne.n 1a8 <fail>
+01 20        // movs  r0, #1
+0A 21        // movs  r1, #10
+// fact:
+48 43        // muls  r0, r1
+01 39        // subs  r1, #1
+FC D1        // bne.n 196 <fact>
+24 4A        // ldr   r2, [pc, #144]
+90 42        // cmp   r0, r2
+02 D1        // bne.n 1a8 <fail>
+24 48        // ldr   r0, [pc, #144]
+20 60        // str   r0, [r4, #0]
+00 DE        // udf   #0
+// fail:
+01 20        // movs  r0, #1
+20 60        // str   r0, [r4, #0]
+00 DE        // udf   #0
+00 00        // .short 0x0000
+00 00 00 20  // .word 0x20000000
+07 00 00 00  // .word 0x00000007
+06 00 00 00  // .word 0x00000006
+2A 00 00 00  // .word 0x0000002a
+78 56 34 12  // .word 0x12345678
+F0 DE BC 9A  // .word 0x9abcdef0
+80 20 2D 24  // .word 0x242d2080
+FF FF FF FF  // .word 0xffffffff
+01 00 00 00  // .word 0x00000001
+00 00 01 00  // .word 0x00010000
+00 00 00 00  // .word 0x00000000
+00 00 00 80  // .word 0x80000000
+02 00 00 00  // .word 0x00000002
+F1 FF FF FF  // .word 0xfffffff1
+03 00 00 00  // .word 0x00000003
+D3 FF FF FF  // .word 0xffffffd3
+FF FF FF 7F  // .word 0x7fffffff
+EF BE AD DE  // .word 0xdeadbeef
+FF FF 00 00  // .word 0x0000ffff
+01 00 FE FF  // .word 0xfffe0001
+EF CD AB 89  // .word 0x89abcdef
+55 55 55 55  // .word 0x55555555
+34 12 00 00  // .word 0x00001234
+78 56 00 00  // .word 0x00005678
+60 00 26 06  // .word 0x06260060
+01 01 00 00  // .word 0x00000101
+11 11 00 00  // .word 0x00001111
+01 00 01 00  // .word 0x00010001
+01 01 01 01  // .word 0x01010101
+41 D7 90 02  // .word 0x0290d741
+BC 9A 00 00  // .word 0x00009abc
+80 06 22 60  // .word 0x60220680
+00 5F 37 00  // .word 0x00375f00
+0D 60 0D 60  // .word 0x600d600d
+// Default_Handler:
+00 DE        // udf   #0

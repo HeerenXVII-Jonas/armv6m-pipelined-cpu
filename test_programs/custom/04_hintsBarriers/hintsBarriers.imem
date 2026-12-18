@@ -1,0 +1,221 @@
+// Hints and barriers: YIELD, WFE, WFI, SEV (T1) and DMB, DSB (T1), with NOP
+// and ISB. On this core each may do nothing (ARMv6-M A6.7.21/22/57/75/76/77),
+// so check that they don't fault, change registers or flags, break forwarding,
+// branches, loads and stores around them, or hang: WFI with PRIMASK set, a
+// WFI loop woken by IRQ0 (see hints.irqs), and hints in exception handlers.
+// Self-checking: stores 0x600D600D at 0x20000000 on success, 1 on failure
+// (an undefined hint would HardFault into Default_Handler and halt).
+
+@00000000
+// Vector_Table:
+00 04 00 20  // .word 0x20000400
+4D 00 00 00  // .word 0x0000004d
+01 02 00 00  // .word 0x00000201
+01 02 00 00  // .word 0x00000201
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+99 01 00 00  // .word 0x00000199
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+01 02 00 00  // .word 0x00000201
+01 02 00 00  // .word 0x00000201
+B1 01 00 00  // .word 0x000001b1
+01 02 00 00  // .word 0x00000201
+01 02 00 00  // .word 0x00000201
+// __program_start:
+5B 4C        // ldr   r4, [pc, #364]
+00 20        // movs  r0, #0
+20 60        // str   r0, [r4, #0]
+60 60        // str   r0, [r4, #4]
+A0 60        // str   r0, [r4, #8]
+5A 48        // ldr   r0, [pc, #360]
+80 F3 00 88  // msr   CPSR_f, r0
+59 48        // ldr   r0, [pc, #356]
+5A 49        // ldr   r1, [pc, #360]
+5A 4A        // ldr   r2, [pc, #360]
+5B 4B        // ldr   r3, [pc, #364]
+5B 4D        // ldr   r5, [pc, #364]
+5C 4E        // ldr   r6, [pc, #368]
+5C 4F        // ldr   r7, [pc, #368]
+00 BF        // nop
+10 BF        // yield
+20 BF        // wfe
+30 BF        // wfi
+40 BF        // sev
+BF F3 5F 8F  // dmb   sy
+BF F3 4F 8F  // dsb   sy
+BF F3 6F 8F  // isb   sy
+30 BF        // wfi
+30 BF        // wfi
+BF F3 4F 8F  // dsb   sy
+BF F3 5F 8F  // dmb   sy
+10 BF        // yield
+40 BF        // sev
+20 BF        // wfe
+79 D5        // bpl.n 188 <fail>
+78 D0        // beq.n 188 <fail>
+77 D3        // bcc.n 188 <fail>
+76 D7        // bvc.n 188 <fail>
+A0 46        // mov   r8, r4
+49 4C        // ldr   r4, [pc, #292]
+A0 42        // cmp   r0, r4
+72 D1        // bne.n 188 <fail>
+49 4C        // ldr   r4, [pc, #292]
+A1 42        // cmp   r1, r4
+6F D1        // bne.n 188 <fail>
+48 4C        // ldr   r4, [pc, #288]
+A2 42        // cmp   r2, r4
+6C D1        // bne.n 188 <fail>
+48 4C        // ldr   r4, [pc, #288]
+A3 42        // cmp   r3, r4
+69 D1        // bne.n 188 <fail>
+47 4C        // ldr   r4, [pc, #284]
+A5 42        // cmp   r5, r4
+66 D1        // bne.n 188 <fail>
+47 4C        // ldr   r4, [pc, #284]
+A6 42        // cmp   r6, r4
+63 D1        // bne.n 188 <fail>
+46 4C        // ldr   r4, [pc, #280]
+A7 42        // cmp   r7, r4
+60 D1        // bne.n 188 <fail>
+44 46        // mov   r4, r8
+45 48        // ldr   r0, [pc, #276]
+80 F3 00 88  // msr   CPSR_f, r0
+30 BF        // wfi
+BF F3 4F 8F  // dsb   sy
+10 BF        // yield
+EF F3 00 81  // mrs   r1, CPSR
+88 42        // cmp   r0, r1
+54 D1        // bne.n 188 <fail>
+05 20        // movs  r0, #5
+10 BF        // yield
+41 1C        // adds  r1, r0, #1
+40 BF        // sev
+01 31        // adds  r1, #1
+07 29        // cmp   r1, #7
+4D D1        // bne.n 188 <fail>
+E1 60        // str   r1, [r4, #12]
+E2 68        // ldr   r2, [r4, #12]
+30 BF        // wfi
+01 32        // adds  r2, #1
+08 2A        // cmp   r2, #8
+47 D1        // bne.n 188 <fail>
+3A 48        // ldr   r0, [pc, #232]
+20 61        // str   r0, [r4, #16]
+BF F3 5F 8F  // dmb   sy
+21 69        // ldr   r1, [r4, #16]
+88 42        // cmp   r0, r1
+40 D1        // bne.n 188 <fail>
+38 48        // ldr   r0, [pc, #224]
+60 61        // str   r0, [r4, #20]
+BF F3 4F 8F  // dsb   sy
+61 69        // ldr   r1, [r4, #20]
+88 42        // cmp   r0, r1
+39 D1        // bne.n 188 <fail>
+A5 20        // movs  r0, #165
+20 76        // strb  r0, [r4, #24]
+BF F3 4F 8F  // dsb   sy
+BF F3 5F 8F  // dmb   sy
+21 7E        // ldrb  r1, [r4, #24]
+A5 29        // cmp   r1, #165
+30 D1        // bne.n 188 <fail>
+31 4B        // ldr   r3, [pc, #196]
+31 48        // ldr   r0, [pc, #196]
+18 60        // str   r0, [r3, #0]
+BF F3 4F 8F  // dsb   sy
+19 68        // ldr   r1, [r3, #0]
+88 42        // cmp   r0, r1
+28 D1        // bne.n 188 <fail>
+00 20        // movs  r0, #0
+06 21        // movs  r1, #6
+// loop:
+20 BF        // wfe
+02 30        // adds  r0, #2
+40 BF        // sev
+01 39        // subs  r1, #1
+10 BF        // yield
+F9 D1        // bne.n 13a <loop>
+0C 28        // cmp   r0, #12
+1E D1        // bne.n 188 <fail>
+00 20        // movs  r0, #0
+01 E0        // b.n   152 <over>
+30 BF        // wfi
+63 20        // movs  r0, #99
+// over:
+BF F3 4F 8F  // dsb   sy
+00 28        // cmp   r0, #0
+16 D1        // bne.n 188 <fail>
+03 20        // movs  r0, #3
+00 F0 17 F8  // bl    18e <hinted_call>
+04 28        // cmp   r0, #4
+11 D1        // bne.n 188 <fail>
+72 B6        // cpsid i
+30 BF        // wfi
+20 BF        // wfe
+62 B6        // cpsie i
+01 DF        // svc   1
+A0 68        // ldr   r0, [r4, #8]
+01 28        // cmp   r0, #1
+09 D1        // bne.n 188 <fail>
+// irq_arm:
+00 BF        // nop
+// wait:
+30 BF        // wfi
+60 68        // ldr   r0, [r4, #4]
+00 28        // cmp   r0, #0
+FB D0        // beq.n 176 <wait>
+01 28        // cmp   r0, #1
+02 D1        // bne.n 188 <fail>
+1C 48        // ldr   r0, [pc, #112]
+20 60        // str   r0, [r4, #0]
+00 DE        // udf   #0
+// fail:
+01 20        // movs  r0, #1
+20 60        // str   r0, [r4, #0]
+00 DE        // udf   #0
+// hinted_call:
+30 BF        // wfi
+01 30        // adds  r0, #1
+BF F3 6F 8F  // isb   sy
+70 47        // bx    lr
+// SVC_Handler:
+30 BF        // wfi
+BF F3 4F 8F  // dsb   sy
+16 49        // ldr   r1, [pc, #88]
+08 68        // ldr   r0, [r1, #0]
+10 BF        // yield
+01 30        // adds  r0, #1
+BF F3 5F 8F  // dmb   sy
+08 60        // str   r0, [r1, #0]
+40 BF        // sev
+70 47        // bx    lr
+// IRQ0_Handler:
+12 49        // ldr   r1, [pc, #72]
+01 20        // movs  r0, #1
+08 60        // str   r0, [r1, #0]
+BF F3 4F 8F  // dsb   sy
+70 47        // bx    lr
+00 00 00 20  // .word 0x20000000
+00 00 00 B0  // .word 0xb0000000
+11 11 11 11  // .word 0x11111111
+22 22 22 22  // .word 0x22222222
+33 33 33 33  // .word 0x33333333
+44 44 44 44  // .word 0x44444444
+55 55 55 55  // .word 0x55555555
+66 66 66 66  // .word 0x66666666
+77 77 77 77  // .word 0x77777777
+00 00 00 50  // .word 0x50000000
+0D F0 FE CA  // .word 0xcafef00d
+0D F0 AD 0B  // .word 0x0badf00d
+14 E0 00 E0  // .word 0xe000e014
+45 23 01 00  // .word 0x00012345
+0D 60 0D 60  // .word 0x600d600d
+08 00 00 20  // .word 0x20000008
+04 00 00 20  // .word 0x20000004
+// Default_Handler:
+00 DE        // udf   #0

@@ -1,0 +1,13 @@
+// Expected: the pass word, 0x600D600D, at 0x20000000, the program's result at 0x20000004, and the bytecode instructions run at 0x20000008 (from QEMU, checked in Python).
+@00000000 0d
+@00000001 60
+@00000002 0d
+@00000003 60
+@00000004 5a
+@00000005 00
+@00000006 00
+@00000007 00
+@00000008 b3
+@00000009 06
+@0000000a 00
+@0000000b 00

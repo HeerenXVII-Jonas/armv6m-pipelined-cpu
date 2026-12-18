@@ -1,0 +1,3 @@
+// Raise both IRQ0 and IRQ2 simultaneously while PRIMASK=1 at PC 0x0000_0080
+irq0 at pc 00000080 for 3
+irq2 at pc 00000080 for 3

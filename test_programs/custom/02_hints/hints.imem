@@ -1,0 +1,109 @@
+// The four hints YIELD, WFE, WFI and SEV must run as NOPs: no HardFault, the
+// PC moves on by 2, and registers and flags are untouched. No interrupt is
+// pending, so a WFI or WFE that really waits hangs this program.
+// Each hint is followed by an adds r5, #1 (skipped if the hint is taken as
+// 4 bytes); r5 must end at 8. Pass: 0x600D600D at 0x20000000. A HardFault
+// stores 0xBAD0BAD0 there instead. No cycle assumptions.
+// Co-authored by Claude.
+
+@00000000
+// Vector_Table:
+00 04 00 20  // .word 0x20000400
+4D 00 00 00  // .word 0x0000004d
+E9 00 00 00  // .word 0x000000e9
+E9 00 00 00  // .word 0x000000e9
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+E9 00 00 00  // .word 0x000000e9
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+E9 00 00 00  // .word 0x000000e9
+E9 00 00 00  // .word 0x000000e9
+E9 00 00 00  // .word 0x000000e9
+E9 00 00 00  // .word 0x000000e9
+E9 00 00 00  // .word 0x000000e9
+// __program_start:
+23 4C        // ldr   r4, [pc, #140]
+00 20        // movs  r0, #0
+20 60        // str   r0, [r4, #0]
+00 25        // movs  r5, #0
+11 20        // movs  r0, #17
+22 21        // movs  r1, #34
+33 22        // movs  r2, #51
+44 23        // movs  r3, #68
+80 42        // cmp   r0, r0
+10 BF        // yield
+01 35        // adds  r5, #1
+80 42        // cmp   r0, r0
+20 BF        // wfe
+33 D1        // bne.n d0 <fail>
+32 D3        // bcc.n d0 <fail>
+01 35        // adds  r5, #1
+80 42        // cmp   r0, r0
+30 BF        // wfi
+2E D1        // bne.n d0 <fail>
+2D D3        // bcc.n d0 <fail>
+01 35        // adds  r5, #1
+80 42        // cmp   r0, r0
+40 BF        // sev
+29 D1        // bne.n d0 <fail>
+28 D3        // bcc.n d0 <fail>
+01 35        // adds  r5, #1
+00 26        // movs  r6, #0
+77 1E        // subs  r7, r6, #1
+10 BF        // yield
+23 D5        // bpl.n d0 <fail>
+22 D2        // bcs.n d0 <fail>
+21 D0        // beq.n d0 <fail>
+01 35        // adds  r5, #1
+77 1E        // subs  r7, r6, #1
+20 BF        // wfe
+1D D5        // bpl.n d0 <fail>
+1C D2        // bcs.n d0 <fail>
+01 35        // adds  r5, #1
+77 1E        // subs  r7, r6, #1
+30 BF        // wfi
+18 D5        // bpl.n d0 <fail>
+17 D2        // bcs.n d0 <fail>
+01 35        // adds  r5, #1
+77 1E        // subs  r7, r6, #1
+40 BF        // sev
+13 D5        // bpl.n d0 <fail>
+12 D2        // bcs.n d0 <fail>
+01 35        // adds  r5, #1
+10 BF        // yield
+20 BF        // wfe
+30 BF        // wfi
+40 BF        // sev
+11 28        // cmp   r0, #17
+0B D1        // bne.n d0 <fail>
+22 29        // cmp   r1, #34
+09 D1        // bne.n d0 <fail>
+33 2A        // cmp   r2, #51
+07 D1        // bne.n d0 <fail>
+44 2B        // cmp   r3, #68
+05 D1        // bne.n d0 <fail>
+08 2D        // cmp   r5, #8
+03 D1        // bne.n d0 <fail>
+01 37        // adds  r7, #1
+01 D1        // bne.n d0 <fail>
+04 48        // ldr   r0, [pc, #16]
+20 60        // str   r0, [r4, #0]
+// fail:
+00 DE        // udf   #0
+// HardFault_Handler:
+02 4C        // ldr   r4, [pc, #8]
+03 48        // ldr   r0, [pc, #12]
+20 60        // str   r0, [r4, #0]
+00 DE        // udf   #0
+00 00        // .short 0x0000
+00 00 00 20  // .word 0x20000000
+0D 60 0D 60  // .word 0x600d600d
+D0 BA D0 BA  // .word 0xbad0bad0
+// Default_Handler:
+00 DE        // udf   #0

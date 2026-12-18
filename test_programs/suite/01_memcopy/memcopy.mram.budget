@@ -1,0 +1,7 @@
+// Cycle budgets on the mram memory profile: the cycles our baseline core takes
+// to run this program (from the first cycle out of reset through the cycle it
+// halts), with a simple cache and with a good one (and, for a public benchmark,
+// with no cache).
+uncached 388606
+simple 55488
+good 55488

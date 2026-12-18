@@ -1,0 +1,78 @@
+// MULS under pressure: loads and stores around it, dependent multiplies, and
+// SysTick interrupts (whose handler multiplies too). Checks the final value, and
+// that at least 20 interrupts happened.
+
+@00000000
+// Vector_Table:
+00 04 00 20  // .word 0x20000400
+4D 00 00 00  // .word 0x0000004d
+B1 00 00 00  // .word 0x000000b1
+B1 00 00 00  // .word 0x000000b1
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+B1 00 00 00  // .word 0x000000b1
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+B1 00 00 00  // .word 0x000000b1
+95 00 00 00  // .word 0x00000095
+B1 00 00 00  // .word 0x000000b1
+B1 00 00 00  // .word 0x000000b1
+B1 00 00 00  // .word 0x000000b1
+// __program_start:
+15 4F        // ldr   r7, [pc, #84]
+00 20        // movs  r0, #0
+B8 60        // str   r0, [r7, #8]
+15 49        // ldr   r1, [pc, #84]
+61 20        // movs  r0, #97
+48 60        // str   r0, [r1, #4]
+88 60        // str   r0, [r1, #8]
+07 20        // movs  r0, #7
+08 60        // str   r0, [r1, #0]
+01 22        // movs  r2, #1
+64 23        // movs  r3, #100
+// loop:
+FB 60        // str   r3, [r7, #12]
+FC 68        // ldr   r4, [r7, #12]
+64 43        // muls  r4, r4
+03 34        // adds  r4, #3
+62 43        // muls  r2, r4
+52 43        // muls  r2, r2
+D2 18        // adds  r2, r2, r3
+FD 68        // ldr   r5, [r7, #12]
+C0 46        // nop
+6A 43        // muls  r2, r5
+01 32        // adds  r2, #1
+3A 61        // str   r2, [r7, #16]
+5A 43        // muls  r2, r3
+05 32        // adds  r2, #5
+01 3B        // subs  r3, #1
+EF D1        // bne.n 62 <loop>
+00 20        // movs  r0, #0
+08 60        // str   r0, [r1, #0]
+3A 60        // str   r2, [r7, #0]
+B8 68        // ldr   r0, [r7, #8]
+14 28        // cmp   r0, #20
+01 D3        // bcc.n 92 <done>
+01 20        // movs  r0, #1
+78 60        // str   r0, [r7, #4]
+// done:
+00 DE        // udf   #0
+// SysTick_Handler:
+05 48        // ldr   r0, [pc, #20]
+01 68        // ldr   r1, [r0, #0]
+01 31        // adds  r1, #1
+4D 22        // movs  r2, #77
+52 43        // muls  r2, r2
+01 60        // str   r1, [r0, #0]
+70 47        // bx    lr
+00 00        // .short 0x0000
+00 00 00 20  // .word 0x20000000
+10 E0 00 E0  // .word 0xe000e010
+08 00 00 20  // .word 0x20000008
+// Default_Handler:
+00 DE        // udf   #0

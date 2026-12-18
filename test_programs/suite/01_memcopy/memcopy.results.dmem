@@ -1,0 +1,9 @@
+// Expected: the pass word, 0x600D600D, at 0x20000000, and the checksum at 0x20000004 (from QEMU, checked in Python).
+@00000000 0d
+@00000001 60
+@00000002 0d
+@00000003 60
+@00000004 65
+@00000005 1e
+@00000006 10
+@00000007 3e

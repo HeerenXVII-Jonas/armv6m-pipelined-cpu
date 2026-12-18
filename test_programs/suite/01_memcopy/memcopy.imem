@@ -1,0 +1,139 @@
+// A benchmark: copy a 96-byte buffer back and forth, 86 times.
+//
+// It fills buffer A with pseudo-random words, then copies A to B, B to A,
+// and so on, adding the pass number to every word as it goes (so no pass
+// is the same as the one before). Then it checksums A and stores:
+//
+//   0x2000_0000  the pass word, 0x600D600D (0xBAD0BAD0 if a check failed)
+//   0x2000_0004  the checksum of A
+//
+// The two buffers together are 192 bytes, small enough for a data cache
+// to hold, so after the first pass every access can hit. memcopy_long does
+// about the same amount of copying on buffers too big for a cache to hold.
+
+@00000000
+// Vector_Table:
+00 40 00 20  // .word 0x20004000
+4D 00 00 00  // .word 0x0000004d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+8D 00 00 00  // .word 0x0000008d
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+// _start:
+0A 48        // ldr   r0, [pc, #40]
+0B 49        // ldr   r1, [pc, #44]
+0B 4A        // ldr   r2, [pc, #44]
+03 E0        // b.n   5c <_start+0x10>
+13 68        // ldr   r3, [r2, #0]
+03 60        // str   r3, [r0, #0]
+04 30        // adds  r0, #4
+04 32        // adds  r2, #4
+88 42        // cmp   r0, r1
+F9 D3        // bcc.n 54 <_start+0x8>
+08 48        // ldr   r0, [pc, #32]
+09 49        // ldr   r1, [pc, #36]
+00 23        // movs  r3, #0
+01 E0        // b.n   6c <_start+0x20>
+03 60        // str   r3, [r0, #0]
+04 30        // adds  r0, #4
+88 42        // cmp   r0, r1
+FB D3        // bcc.n 68 <_start+0x1c>
+00 F0 16 F8  // bl    a0 <main>
+00 DE        // udf   #0
+00 00        // .short 0x0000
+10 00 00 20  // .word 0x20000010
+10 00 00 20  // .word 0x20000010
+38 01 00 00  // .word 0x00000138
+10 00 00 20  // .word 0x20000010
+10 00 00 20  // .word 0x20000010
+// Default_Handler:
+00 DE        // udf   #0
+// copy_words.constprop.0:
+00 23        // movs  r3, #0
+10 B5        // push  {r4, lr}
+CC 58        // ldr   r4, [r1, r3]
+A4 18        // adds  r4, r4, r2
+C4 50        // str   r4, [r0, r3]
+04 33        // adds  r3, #4
+60 2B        // cmp   r3, #96
+F9 D1        // bne.n 92 <copy_words.constprop.0+0x4>
+10 BD        // pop   {r4, pc}
+// main:
+70 B5        // push  {r4, r5, r6, lr}
+00 24        // movs  r4, #0
+1B 4A        // ldr   r2, [pc, #108]
+1C 4B        // ldr   r3, [pc, #112]
+1C 49        // ldr   r1, [pc, #112]
+1D 4E        // ldr   r6, [pc, #116]
+4B 43        // muls  r3, r1
+1D 48        // ldr   r0, [pc, #116]
+1B 18        // adds  r3, r3, r0
+08 C2        // stmia r2!, {r3}
+E4 18        // adds  r4, r4, r3
+B2 42        // cmp   r2, r6
+F8 D1        // bne.n ac <main+0xc>
+00 25        // movs  r5, #0
+2A 00        // movs  r2, r5
+EB 07        // lsls  r3, r5, #31
+05 D4        // bmi.n ce <main+0x2e>
+14 49        // ldr   r1, [pc, #80]
+16 48        // ldr   r0, [pc, #88]
+FF F7 E2 FF  // bl    8e <copy_words.constprop.0>
+01 35        // adds  r5, #1
+F6 E7        // b.n   bc <main+0x1c>
+14 49        // ldr   r1, [pc, #80]
+10 48        // ldr   r0, [pc, #64]
+01 35        // adds  r5, #1
+FF F7 DB FF  // bl    8e <copy_words.constprop.0>
+56 2D        // cmp   r5, #86
+EF D1        // bne.n bc <main+0x1c>
+00 22        // movs  r2, #0
+13 00        // movs  r3, r2
+0C 49        // ldr   r1, [pc, #48]
+37 3D        // subs  r5, #55
+EB 41        // rors  r3, r5
+01 C9        // ldmia r1!, {r0}
+43 40        // eors  r3, r0
+12 18        // adds  r2, r2, r0
+B1 42        // cmp   r1, r6
+F9 D1        // bne.n e4 <main+0x44>
+0D 49        // ldr   r1, [pc, #52]
+00 20        // movs  r0, #0
+0B 60        // str   r3, [r1, #0]
+0D 4B        // ldr   r3, [pc, #52]
+E4 18        // adds  r4, r4, r3
+A4 1A        // subs  r4, r4, r2
+63 1E        // subs  r3, r4, #1
+9C 41        // sbcs  r4, r3
+0B 4B        // ldr   r3, [pc, #44]
+64 42        // negs  r4, r4
+1C 40        // ands  r4, r3
+0B 4B        // ldr   r3, [pc, #44]
+E4 18        // adds  r4, r4, r3
+80 23        // movs  r3, #128
+9B 05        // lsls  r3, r3, #22
+1C 60        // str   r4, [r3, #0]
+70 BD        // pop   {r4, r5, r6, pc}
+C0 46        // nop
+00 10 00 20  // .word 0x20001000
+39 30 00 00  // .word 0x00003039
+0D 66 19 00  // .word 0x0019660d
+60 10 00 20  // .word 0x20001060
+5F F3 6E 3C  // .word 0x3c6ef35f
+04 00 00 20  // .word 0x20000004
+A8 56 01 00  // .word 0x000156a8
+C3 5A C3 5A  // .word 0x5ac35ac3
+0D 60 0D 60  // .word 0x600d600d

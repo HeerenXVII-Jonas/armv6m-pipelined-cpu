@@ -1,0 +1,195 @@
+// A benchmark: insertion sort of 80 records of 12 bytes each, by key.
+//
+// Each record has a key, an id, and a value made from its id. The program
+// fills the table with pseudo-random keys (many repeat), sorts it, then
+// checks that the keys are in order, that records with the same key kept
+// their original order (insertion sort is stable), and that every record
+// still holds its own value. It stores:
+//
+//   0x2000_0000  the pass word, 0x600D600D (0xBAD0BAD0 if a check failed)
+//   0x2000_0004  a checksum of the sorted ids
+//
+// A record is 12 bytes, so many of them straddle two cache lines.
+
+@00000000
+// Vector_Table:
+00 40 00 20  // .word 0x20004000
+4D 00 00 00  // .word 0x0000004d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+8D 00 00 00  // .word 0x0000008d
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+// _start:
+0A 48        // ldr   r0, [pc, #40]
+0B 49        // ldr   r1, [pc, #44]
+0B 4A        // ldr   r2, [pc, #44]
+03 E0        // b.n   5c <_start+0x10>
+13 68        // ldr   r3, [r2, #0]
+03 60        // str   r3, [r0, #0]
+04 30        // adds  r0, #4
+04 32        // adds  r2, #4
+88 42        // cmp   r0, r1
+F9 D3        // bcc.n 54 <_start+0x8>
+08 48        // ldr   r0, [pc, #32]
+09 49        // ldr   r1, [pc, #36]
+00 23        // movs  r3, #0
+01 E0        // b.n   6c <_start+0x20>
+03 60        // str   r3, [r0, #0]
+04 30        // adds  r0, #4
+88 42        // cmp   r0, r1
+FB D3        // bcc.n 68 <_start+0x1c>
+00 F0 3C F8  // bl    ec <main>
+00 DE        // udf   #0
+00 00        // .short 0x0000
+10 00 00 20  // .word 0x20000010
+10 00 00 20  // .word 0x20000010
+A8 01 00 00  // .word 0x000001a8
+10 00 00 20  // .word 0x20000010
+10 00 00 20  // .word 0x20000010
+// Default_Handler:
+00 DE        // udf   #0
+00 DE        // udf   #0
+// sort.constprop.0:
+F7 B5        // push  {r0, r1, r2, r4, r5, r6, r7, lr}
+00 22        // movs  r2, #0
+0C 21        // movs  r1, #12
+0B 00        // movs  r3, r1
+53 43        // muls  r3, r2
+12 48        // ldr   r0, [pc, #72]
+1B 18        // adds  r3, r3, r0
+18 68        // ldr   r0, [r3, #0]
+5D 68        // ldr   r5, [r3, #4]
+9B 68        // ldr   r3, [r3, #8]
+01 93        // str   r3, [sp, #4]
+13 00        // movs  r3, r2
+0E 00        // movs  r6, r1
+5E 43        // muls  r6, r3
+0E 4C        // ldr   r4, [pc, #56]
+37 19        // adds  r7, r6, r4
+3C 68        // ldr   r4, [r7, #0]
+A4 46        // mov   ip, r4
+A0 42        // cmp   r0, r4
+09 D2        // bcs.n cc <sort.constprop.0+0x3c>
+0A 4C        // ldr   r4, [pc, #40]
+36 19        // adds  r6, r6, r4
+64 46        // mov   r4, ip
+34 60        // str   r4, [r6, #0]
+7C 68        // ldr   r4, [r7, #4]
+BF 68        // ldr   r7, [r7, #8]
+74 60        // str   r4, [r6, #4]
+B7 60        // str   r7, [r6, #8]
+01 3B        // subs  r3, #1
+ED D2        // bcs.n a8 <sort.constprop.0+0x18>
+01 33        // adds  r3, #1
+4B 43        // muls  r3, r1
+05 4C        // ldr   r4, [pc, #20]
+01 32        // adds  r2, #1
+1B 19        // adds  r3, r3, r4
+18 60        // str   r0, [r3, #0]
+01 98        // ldr   r0, [sp, #4]
+5D 60        // str   r5, [r3, #4]
+98 60        // str   r0, [r3, #8]
+4F 2A        // cmp   r2, #79
+D9 D1        // bne.n 96 <sort.constprop.0+0x6>
+F7 BD        // pop   {r0, r1, r2, r4, r5, r6, r7, pc}
+0C 10 00 20  // .word 0x2000100c
+00 10 00 20  // .word 0x20001000
+// main:
+F7 B5        // push  {r0, r1, r2, r4, r5, r6, r7, lr}
+FD 21        // movs  r1, #253
+00 23        // movs  r3, #0
+25 4E        // ldr   r6, [pc, #148]
+C9 00        // lsls  r1, r1, #3
+71 43        // muls  r1, r6
+24 4A        // ldr   r2, [pc, #144]
+25 48        // ldr   r0, [pc, #148]
+89 18        // adds  r1, r1, r2
+0C 22        // movs  r2, #12
+5A 43        // muls  r2, r3
+12 18        // adds  r2, r2, r0
+C8 0E        // lsrs  r0, r1, #27
+10 60        // str   r0, [r2, #0]
+22 48        // ldr   r0, [pc, #136]
+1C 04        // lsls  r4, r3, #16
+58 43        // muls  r0, r3
+53 60        // str   r3, [r2, #4]
+60 40        // eors  r0, r4
+01 33        // adds  r3, #1
+90 60        // str   r0, [r2, #8]
+50 2B        // cmp   r3, #80
+ED D1        // bne.n f6 <main+0xa>
+FF F7 B9 FF  // bl    90 <sort.constprop.0>
+00 22        // movs  r2, #0
+01 23        // movs  r3, #1
+10 00        // movs  r0, r2
+0C 24        // movs  r4, #12
+54 43        // muls  r4, r2
+19 49        // ldr   r1, [pc, #100]
+66 18        // adds  r6, r4, r1
+75 68        // ldr   r5, [r6, #4]
+29 04        // lsls  r1, r5, #16
+0F 00        // movs  r7, r1
+18 49        // ldr   r1, [pc, #96]
+69 43        // muls  r1, r5
+79 40        // eors  r1, r7
+B7 68        // ldr   r7, [r6, #8]
+CF 1B        // subs  r7, r1, r7
+79 42        // negs  r1, r7
+79 41        // adcs  r1, r7
+0B 40        // ands  r3, r1
+00 2A        // cmp   r2, #0
+0B D0        // beq.n 15e <main+0x72>
+14 49        // ldr   r1, [pc, #80]
+36 68        // ldr   r6, [r6, #0]
+64 18        // adds  r4, r4, r1
+21 68        // ldr   r1, [r4, #0]
+B1 42        // cmp   r1, r6
+17 D8        // bhi.n 182 <main+0x96>
+04 D1        // bne.n 15e <main+0x72>
+61 68        // ldr   r1, [r4, #4]
+00 24        // movs  r4, #0
+8D 42        // cmp   r5, r1
+64 41        // adcs  r4, r4
+23 40        // ands  r3, r4
+1F 21        // movs  r1, #31
+C8 41        // rors  r0, r1
+01 32        // adds  r2, #1
+68 40        // eors  r0, r5
+50 2A        // cmp   r2, #80
+DC D1        // bne.n 124 <main+0x38>
+0C 4A        // ldr   r2, [pc, #48]
+01 3B        // subs  r3, #1
+10 60        // str   r0, [r2, #0]
+0B 4A        // ldr   r2, [pc, #44]
+00 20        // movs  r0, #0
+13 40        // ands  r3, r2
+0B 4A        // ldr   r2, [pc, #44]
+9B 18        // adds  r3, r3, r2
+80 22        // movs  r2, #128
+92 05        // lsls  r2, r2, #22
+13 60        // str   r3, [r2, #0]
+FE BD        // pop   {r1, r2, r3, r4, r5, r6, r7, pc}
+00 23        // movs  r3, #0
+EB E7        // b.n   15e <main+0x72>
+C0 46        // nop
+0D 66 19 00  // .word 0x0019660d
+5F F3 6E 3C  // .word 0x3c6ef35f
+00 10 00 20  // .word 0x20001000
+B1 79 37 9E  // .word 0x9e3779b1
+F4 0F 00 20  // .word 0x20000ff4
+04 00 00 20  // .word 0x20000004
+C3 5A C3 5A  // .word 0x5ac35ac3
+0D 60 0D 60  // .word 0x600d600d

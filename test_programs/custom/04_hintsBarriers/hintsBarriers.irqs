@@ -1,0 +1,3 @@
+// IRQ0, a pulse, 30 cycles after irq_arm (0x174), the nop before the WFI loop:
+// it must wake the loop, whose handler sets the flag the loop waits for.
+irq0 at pc 0x00000174 delay 30

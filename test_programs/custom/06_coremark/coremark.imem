@@ -1,0 +1,2494 @@
+// CoreMark (EEMBC, https://github.com/eembc/coremark, Apache License 2.0:
+// see LICENSE.md), one iteration of the 2K performance run.
+//
+// `just compile` builds one .c, so this file includes CoreMark's sources,
+// unchanged, and our port (core_portme.h, core_portme.c). CoreMark checks
+// its own results against the known CRCs for these seeds. It stores:
+//
+//   0x2000_0000  the pass word, 0x600D600D, if CoreMark validated its run
+//                (0xBAD0BAD0 if it didn't)
+//   0x2000_0004  the cycles of the timed part (from the cycle counter)
+//   0x2000_0008  the iterations (1)
+//
+// Score: CoreMark/MHz = iterations * 1,000,000 / cycles. This is not an
+// official CoreMark result (that needs a run of at least 10 seconds); it is
+// comparable between versions of our core, and roughly with the 2.33
+// CoreMark/MHz that ARM gives for Cortex-M0.
+
+@00000000
+// Vector_Table:
+00 40 00 20  // .word 0x20004000
+4D 00 00 00  // .word 0x0000004d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+8D 00 00 00  // .word 0x0000008d
+00 00 00 00  // .word 0x00000000
+00 00 00 00  // .word 0x00000000
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+8D 00 00 00  // .word 0x0000008d
+// _start:
+0A 48        // ldr   r0, [pc, #40]
+0B 49        // ldr   r1, [pc, #44]
+0B 4A        // ldr   r2, [pc, #44]
+03 E0        // b.n   5c <_start+0x10>
+13 68        // ldr   r3, [r2, #0]
+03 60        // str   r3, [r0, #0]
+04 30        // adds  r0, #4
+04 32        // adds  r2, #4
+88 42        // cmp   r0, r1
+F9 D3        // bcc.n 54 <_start+0x8>
+08 48        // ldr   r0, [pc, #32]
+09 49        // ldr   r1, [pc, #36]
+00 23        // movs  r3, #0
+01 E0        // b.n   6c <_start+0x20>
+03 60        // str   r3, [r0, #0]
+04 30        // adds  r0, #4
+88 42        // cmp   r0, r1
+FB D3        // bcc.n 68 <_start+0x1c>
+00 F0 E6 FD  // bl    c40 <main>
+00 DE        // udf   #0
+00 00        // .short 0x0000
+10 00 00 20  // .word 0x20000010
+1C 00 00 20  // .word 0x2000001c
+14 17 00 00  // .word 0x00001714
+1C 00 00 20  // .word 0x2000001c
+08 08 00 20  // .word 0x20000808
+// Default_Handler:
+00 DE        // udf   #0
+// starts_with:
+00 23        // movs  r3, #0
+10 B5        // push  {r4, lr}
+CA 5C        // ldrb  r2, [r1, r3]
+00 2A        // cmp   r2, #0
+01 D1        // bne.n 9c <starts_with+0xe>
+01 20        // movs  r0, #1
+10 BD        // pop   {r4, pc}
+C4 5C        // ldrb  r4, [r0, r3]
+01 33        // adds  r3, #1
+94 42        // cmp   r4, r2
+F6 D0        // beq.n 92 <starts_with+0x4>
+00 20        // movs  r0, #0
+F8 E7        // b.n   9a <starts_with+0xc>
+// cmp_idx:
+10 B5        // push  {r4, lr}
+00 2A        // cmp   r2, #0
+10 D1        // bne.n d0 <cmp_idx+0x28>
+00 22        // movs  r2, #0
+83 5E        // ldrsh r3, [r0, r2]
+FF 24        // movs  r4, #255
+1A 00        // movs  r2, r3
+9B B2        // uxth  r3, r3
+A2 43        // bics  r2, r4
+1B 0A        // lsrs  r3, r3, #8
+13 43        // orrs  r3, r2
+03 80        // strh  r3, [r0, #0]
+00 22        // movs  r2, #0
+8B 5E        // ldrsh r3, [r1, r2]
+1A 00        // movs  r2, r3
+9B B2        // uxth  r3, r3
+A2 43        // bics  r2, r4
+1B 0A        // lsrs  r3, r3, #8
+13 43        // orrs  r3, r2
+0B 80        // strh  r3, [r1, #0]
+02 23        // movs  r3, #2
+C0 5E        // ldrsh r0, [r0, r3]
+02 22        // movs  r2, #2
+8B 5E        // ldrsh r3, [r1, r2]
+C0 1A        // subs  r0, r0, r3
+10 BD        // pop   {r4, pc}
+// start_time:
+02 4B        // ldr   r3, [pc, #8]
+1A 68        // ldr   r2, [r3, #0]
+02 4B        // ldr   r3, [pc, #8]
+1A 60        // str   r2, [r3, #0]
+70 47        // bx    lr
+C0 46        // nop
+00 20 00 40  // .word 0x40002000
+F8 07 00 20  // .word 0x200007f8
+// stop_time:
+02 4B        // ldr   r3, [pc, #8]
+1A 68        // ldr   r2, [r3, #0]
+02 4B        // ldr   r3, [pc, #8]
+1A 60        // str   r2, [r3, #0]
+70 47        // bx    lr
+C0 46        // nop
+00 20 00 40  // .word 0x40002000
+F4 07 00 20  // .word 0x200007f4
+// get_time:
+02 4A        // ldr   r2, [pc, #8]
+03 4B        // ldr   r3, [pc, #12]
+10 68        // ldr   r0, [r2, #0]
+1B 68        // ldr   r3, [r3, #0]
+C0 1A        // subs  r0, r0, r3
+70 47        // bx    lr
+F4 07 00 20  // .word 0x200007f4
+F8 07 00 20  // .word 0x200007f8
+// ee_printf:
+0F B4        // push  {r0, r1, r2, r3}
+70 B5        // push  {r4, r5, r6, lr}
+04 9C        // ldr   r4, [sp, #16]
+13 49        // ldr   r1, [pc, #76]
+20 00        // movs  r0, r4
+FF F7 B4 FF  // bl    8e <starts_with>
+00 28        // cmp   r0, #0
+02 D0        // beq.n 130 <ee_printf+0x18>
+01 22        // movs  r2, #1
+10 4B        // ldr   r3, [pc, #64]
+1A 60        // str   r2, [r3, #0]
+01 25        // movs  r5, #1
+20 78        // ldrb  r0, [r4, #0]
+00 28        // cmp   r0, #0
+03 D1        // bne.n 140 <ee_printf+0x28>
+70 BC        // pop   {r4, r5, r6}
+08 BC        // pop   {r3}
+04 B0        // add   sp, #16
+18 47        // bx    r3
+20 00        // movs  r0, r4
+0C 49        // ldr   r1, [pc, #48]
+FF F7 A3 FF  // bl    8e <starts_with>
+00 28        // cmp   r0, #0
+0B D1        // bne.n 164 <ee_printf+0x4c>
+20 00        // movs  r0, r4
+0A 49        // ldr   r1, [pc, #40]
+FF F7 9D FF  // bl    8e <starts_with>
+00 28        // cmp   r0, #0
+05 D1        // bne.n 164 <ee_printf+0x4c>
+20 00        // movs  r0, r4
+08 49        // ldr   r1, [pc, #32]
+FF F7 97 FF  // bl    8e <starts_with>
+00 28        // cmp   r0, #0
+01 D0        // beq.n 168 <ee_printf+0x50>
+06 4B        // ldr   r3, [pc, #24]
+1D 60        // str   r5, [r3, #0]
+01 34        // adds  r4, #1
+E2 E7        // b.n   132 <ee_printf+0x1a>
+E8 11 00 00  // .word 0x000011e8
+F0 07 00 20  // .word 0x200007f0
+04 12 00 00  // .word 0x00001204
+0A 12 00 00  // .word 0x0000120a
+1A 12 00 00  // .word 0x0000121a
+EC 07 00 20  // .word 0x200007ec
+// portable_fini:
+00 23        // movs  r3, #0
+10 B5        // push  {r4, lr}
+03 70        // strb  r3, [r0, #0]
+FF F7 BB FF  // bl    104 <get_time>
+01 22        // movs  r2, #1
+0B 4B        // ldr   r3, [pc, #44]
+18 60        // str   r0, [r3, #0]
+0B 4B        // ldr   r3, [pc, #44]
+1A 60        // str   r2, [r3, #0]
+0B 4B        // ldr   r3, [pc, #44]
+1B 68        // ldr   r3, [r3, #0]
+00 2B        // cmp   r3, #0
+0C D0        // beq.n 1ba <portable_fini+0x36>
+0A 4B        // ldr   r3, [pc, #40]
+1B 68        // ldr   r3, [r3, #0]
+5A 42        // negs  r2, r3
+53 41        // adcs  r3, r2
+09 4A        // ldr   r2, [pc, #36]
+5B 42        // negs  r3, r3
+13 40        // ands  r3, r2
+09 4A        // ldr   r2, [pc, #36]
+9B 18        // adds  r3, r3, r2
+80 22        // movs  r2, #128
+92 05        // lsls  r2, r2, #22
+13 60        // str   r3, [r2, #0]
+10 BD        // pop   {r4, pc}
+06 4B        // ldr   r3, [pc, #24]
+F9 E7        // b.n   1b2 <portable_fini+0x2e>
+C0 46        // nop
+04 00 00 20  // .word 0x20000004
+08 00 00 20  // .word 0x20000008
+F0 07 00 20  // .word 0x200007f0
+EC 07 00 20  // .word 0x200007ec
+3D A5 3C A5  // .word 0xa53ca53d
+D0 BA D0 BA  // .word 0xbad0bad0
+// core_list_insert_new:
+F0 B5        // push  {r4, r5, r6, r7, lr}
+04 00        // movs  r4, r0
+10 68        // ldr   r0, [r2, #0]
+05 9D        // ldr   r5, [sp, #20]
+06 00        // movs  r6, r0
+08 36        // adds  r6, #8
+94 46        // mov   ip, r2
+AE 42        // cmp   r6, r5
+15 D2        // bcs.n 216 <core_list_insert_new+0x3e>
+1D 68        // ldr   r5, [r3, #0]
+06 9A        // ldr   r2, [sp, #24]
+2F 1D        // adds  r7, r5, #4
+BA 42        // cmp   r2, r7
+10 D9        // bls.n 216 <core_list_insert_new+0x3e>
+62 46        // mov   r2, ip
+16 60        // str   r6, [r2, #0]
+22 68        // ldr   r2, [r4, #0]
+02 60        // str   r2, [r0, #0]
+20 60        // str   r0, [r4, #0]
+45 60        // str   r5, [r0, #4]
+1A 68        // ldr   r2, [r3, #0]
+04 32        // adds  r2, #4
+1A 60        // str   r2, [r3, #0]
+43 68        // ldr   r3, [r0, #4]
+00 24        // movs  r4, #0
+0A 5F        // ldrsh r2, [r1, r4]
+1A 80        // strh  r2, [r3, #0]
+02 22        // movs  r2, #2
+8A 5E        // ldrsh r2, [r1, r2]
+5A 80        // strh  r2, [r3, #2]
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+00 20        // movs  r0, #0
+FC E7        // b.n   214 <core_list_insert_new+0x3c>
+// core_list_remove:
+03 00        // movs  r3, r0
+00 68        // ldr   r0, [r0, #0]
+5A 68        // ldr   r2, [r3, #4]
+41 68        // ldr   r1, [r0, #4]
+59 60        // str   r1, [r3, #4]
+42 60        // str   r2, [r0, #4]
+02 68        // ldr   r2, [r0, #0]
+1A 60        // str   r2, [r3, #0]
+00 23        // movs  r3, #0
+03 60        // str   r3, [r0, #0]
+70 47        // bx    lr
+// core_list_find:
+30 B5        // push  {r4, r5, lr}
+02 22        // movs  r2, #2
+8B 5E        // ldrsh r3, [r1, r2]
+FF 24        // movs  r4, #255
+00 2B        // cmp   r3, #0
+0A DB        // blt.n 252 <core_list_find+0x22>
+00 28        // cmp   r0, #0
+04 D0        // beq.n 24a <core_list_find+0x1a>
+42 68        // ldr   r2, [r0, #4]
+02 21        // movs  r1, #2
+52 5E        // ldrsh r2, [r2, r1]
+9A 42        // cmp   r2, r3
+00 D1        // bne.n 24c <core_list_find+0x1c>
+30 BD        // pop   {r4, r5, pc}
+00 68        // ldr   r0, [r0, #0]
+F5 E7        // b.n   23c <core_list_find+0xc>
+00 68        // ldr   r0, [r0, #0]
+00 28        // cmp   r0, #0
+F9 D0        // beq.n 24a <core_list_find+0x1a>
+43 68        // ldr   r3, [r0, #4]
+00 25        // movs  r5, #0
+4A 5F        // ldrsh r2, [r1, r5]
+1B 88        // ldrh  r3, [r3, #0]
+23 40        // ands  r3, r4
+9A 42        // cmp   r2, r3
+F5 D1        // bne.n 250 <core_list_find+0x20>
+F1 E7        // b.n   24a <core_list_find+0x1a>
+// core_list_reverse:
+03 00        // movs  r3, r0
+00 20        // movs  r0, #0
+00 2B        // cmp   r3, #0
+00 D1        // bne.n 270 <core_list_reverse+0xa>
+70 47        // bx    lr
+1A 68        // ldr   r2, [r3, #0]
+18 60        // str   r0, [r3, #0]
+18 00        // movs  r0, r3
+13 00        // movs  r3, r2
+F7 E7        // b.n   26a <core_list_reverse+0x4>
+// core_list_mergesort:
+01 23        // movs  r3, #1
+F0 B5        // push  {r4, r5, r6, r7, lr}
+87 B0        // sub   sp, #28
+04 91        // str   r1, [sp, #16]
+05 92        // str   r2, [sp, #20]
+02 90        // str   r0, [sp, #8]
+01 93        // str   r3, [sp, #4]
+00 23        // movs  r3, #0
+1F 00        // movs  r7, r3
+02 9C        // ldr   r4, [sp, #8]
+03 93        // str   r3, [sp, #12]
+02 93        // str   r3, [sp, #8]
+00 2C        // cmp   r4, #0
+16 D0        // beq.n 2c4 <core_list_mergesort+0x4a>
+03 9B        // ldr   r3, [sp, #12]
+00 25        // movs  r5, #0
+01 33        // adds  r3, #1
+03 93        // str   r3, [sp, #12]
+23 00        // movs  r3, r4
+01 9A        // ldr   r2, [sp, #4]
+AA 42        // cmp   r2, r5
+03 DD        // ble.n 2ae <core_list_mergesort+0x34>
+1B 68        // ldr   r3, [r3, #0]
+01 35        // adds  r5, #1
+00 2B        // cmp   r3, #0
+F8 D1        // bne.n 2a0 <core_list_mergesort+0x26>
+26 00        // movs  r6, r4
+1C 00        // movs  r4, r3
+01 9A        // ldr   r2, [sp, #4]
+00 92        // str   r2, [sp, #0]
+00 9B        // ldr   r3, [sp, #0]
+00 2D        // cmp   r5, #0
+13 DC        // bgt.n 2e4 <core_list_mergesort+0x6a>
+00 2B        // cmp   r3, #0
+E8 DD        // ble.n 292 <core_list_mergesort+0x18>
+00 2C        // cmp   r4, #0
+07 D1        // bne.n 2d4 <core_list_mergesort+0x5a>
+00 23        // movs  r3, #0
+3B 60        // str   r3, [r7, #0]
+03 9B        // ldr   r3, [sp, #12]
+01 2B        // cmp   r3, #1
+20 DD        // ble.n 310 <core_list_mergesort+0x96>
+01 9B        // ldr   r3, [sp, #4]
+5B 00        // lsls  r3, r3, #1
+D8 E7        // b.n   286 <core_list_mergesort+0xc>
+00 2D        // cmp   r5, #0
+11 D1        // bne.n 2fc <core_list_mergesort+0x82>
+00 9B        // ldr   r3, [sp, #0]
+01 3B        // subs  r3, #1
+00 93        // str   r3, [sp, #0]
+23 00        // movs  r3, r4
+24 68        // ldr   r4, [r4, #0]
+06 E0        // b.n   2f2 <core_list_mergesort+0x78>
+00 2B        // cmp   r3, #0
+01 D0        // beq.n 2ec <core_list_mergesort+0x72>
+00 2C        // cmp   r4, #0
+07 D1        // bne.n 2fc <core_list_mergesort+0x82>
+33 00        // movs  r3, r6
+36 68        // ldr   r6, [r6, #0]
+01 3D        // subs  r5, #1
+00 2F        // cmp   r7, #0
+0A D0        // beq.n 30c <core_list_mergesort+0x92>
+3B 60        // str   r3, [r7, #0]
+1F 00        // movs  r7, r3
+DC E7        // b.n   2b6 <core_list_mergesort+0x3c>
+05 9A        // ldr   r2, [sp, #20]
+61 68        // ldr   r1, [r4, #4]
+70 68        // ldr   r0, [r6, #4]
+04 9B        // ldr   r3, [sp, #16]
+98 47        // blx   r3
+00 28        // cmp   r0, #0
+E6 DC        // bgt.n 2d8 <core_list_mergesort+0x5e>
+EF E7        // b.n   2ec <core_list_mergesort+0x72>
+02 93        // str   r3, [sp, #8]
+F3 E7        // b.n   2f8 <core_list_mergesort+0x7e>
+02 98        // ldr   r0, [sp, #8]
+07 B0        // add   sp, #28
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+00 DE        // udf   #0
+// core_list_init:
+F0 B5        // push  {r4, r5, r6, r7, lr}
+0C 00        // movs  r4, r1
+89 B0        // sub   sp, #36
+14 21        // movs  r1, #20
+04 92        // str   r2, [sp, #16]
+00 F0 D5 FE  // bl    10d0 <__udivsi3>
+00 26        // movs  r6, #0
+87 1E        // subs  r7, r0, #2
+FD 00        // lsls  r5, r7, #3
+65 19        // adds  r5, r4, r5
+BB 00        // lsls  r3, r7, #2
+EB 18        // adds  r3, r5, r3
+03 93        // str   r3, [sp, #12]
+29 4B        // ldr   r3, [pc, #164]
+26 60        // str   r6, [r4, #0]
+65 60        // str   r5, [r4, #4]
+2B 80        // strh  r3, [r5, #0]
+23 00        // movs  r3, r4
+08 33        // adds  r3, #8
+05 93        // str   r3, [sp, #20]
+2B 1D        // adds  r3, r5, #4
+06 93        // str   r3, [sp, #24]
+26 4B        // ldr   r3, [pc, #152]
+6E 80        // strh  r6, [r5, #2]
+07 93        // str   r3, [sp, #28]
+03 9B        // ldr   r3, [sp, #12]
+20 00        // movs  r0, r4
+01 93        // str   r3, [sp, #4]
+00 95        // str   r5, [sp, #0]
+06 AB        // add   r3, sp, #24
+05 AA        // add   r2, sp, #20
+07 A9        // add   r1, sp, #28
+FF F7 3D FF  // bl    1d8 <core_list_insert_new>
+BE 42        // cmp   r6, r7
+11 D3        // bcc.n 386 <core_list_init+0x6e>
+05 21        // movs  r1, #5
+38 00        // movs  r0, r7
+00 F0 B3 FE  // bl    10d0 <__udivsi3>
+E0 23        // movs  r3, #224
+DB 00        // lsls  r3, r3, #3
+01 21        // movs  r1, #1
+9C 46        // mov   ip, r3
+25 68        // ldr   r5, [r4, #0]
+2A 68        // ldr   r2, [r5, #0]
+00 2A        // cmp   r2, #0
+1C D1        // bne.n 3b4 <core_list_init+0x9c>
+20 00        // movs  r0, r4
+19 49        // ldr   r1, [pc, #100]
+FF F7 7C FF  // bl    27a <core_list_mergesort>
+09 B0        // add   sp, #36
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+78 20        // movs  r0, #120
+04 9B        // ldr   r3, [sp, #16]
+B2 B2        // uxth  r2, r6
+53 40        // eors  r3, r2
+DB 00        // lsls  r3, r3, #3
+03 40        // ands  r3, r0
+71 38        // subs  r0, #113
+02 40        // ands  r2, r0
+13 43        // orrs  r3, r2
+1A 02        // lsls  r2, r3, #8
+9B 18        // adds  r3, r3, r2
+07 A9        // add   r1, sp, #28
+0B 80        // strh  r3, [r1, #0]
+03 9B        // ldr   r3, [sp, #12]
+20 00        // movs  r0, r4
+01 93        // str   r3, [sp, #4]
+00 95        // str   r5, [sp, #0]
+06 AB        // add   r3, sp, #24
+05 AA        // add   r2, sp, #20
+FF F7 14 FF  // bl    1d8 <core_list_insert_new>
+01 36        // adds  r6, #1
+D4 E7        // b.n   35e <core_list_init+0x46>
+6D 68        // ldr   r5, [r5, #4]
+88 42        // cmp   r0, r1
+04 D9        // bls.n 3c4 <core_list_init+0xac>
+0B B2        // sxth  r3, r1
+6B 80        // strh  r3, [r5, #2]
+01 31        // adds  r1, #1
+15 00        // movs  r5, r2
+D7 E7        // b.n   374 <core_list_init+0x5c>
+66 46        // mov   r6, ip
+8F B2        // uxth  r7, r1
+7B 1C        // adds  r3, r7, #1
+1B 02        // lsls  r3, r3, #8
+33 40        // ands  r3, r6
+04 9E        // ldr   r6, [sp, #16]
+77 40        // eors  r7, r6
+3B 43        // orrs  r3, r7
+9B 04        // lsls  r3, r3, #18
+9B 0C        // lsrs  r3, r3, #18
+F0 E7        // b.n   3bc <core_list_init+0xa4>
+C0 46        // nop
+80 80 FF FF  // .word 0xffff8080
+FF FF FF 7F  // .word 0x7fffffff
+A9 00 00 00  // .word 0x000000a9
+// core_init_matrix:
+F0 B5        // push  {r4, r5, r6, r7, lr}
+0C 00        // movs  r4, r1
+89 B0        // sub   sp, #36
+00 2A        // cmp   r2, #0
+31 D0        // beq.n 456 <core_init_matrix+0x6e>
+00 25        // movs  r5, #0
+29 00        // movs  r1, r5
+03 E0        // b.n   400 <core_init_matrix+0x18>
+01 31        // adds  r1, #1
+0D 00        // movs  r5, r1
+4D 43        // muls  r5, r1
+ED 00        // lsls  r5, r5, #3
+85 42        // cmp   r5, r0
+F9 D3        // bcc.n 3f8 <core_init_matrix+0x10>
+03 25        // movs  r5, #3
+01 3C        // subs  r4, #1
+AC 43        // bics  r4, r5
+48 1E        // subs  r0, r1, #1
+01 94        // str   r4, [sp, #4]
+04 34        // adds  r4, #4
+05 94        // str   r4, [sp, #20]
+04 00        // movs  r4, r0
+44 43        // muls  r4, r0
+64 00        // lsls  r4, r4, #1
+04 94        // str   r4, [sp, #16]
+04 9D        // ldr   r5, [sp, #16]
+05 9C        // ldr   r4, [sp, #20]
+AC 46        // mov   ip, r5
+64 44        // add   r4, ip
+A4 46        // mov   ip, r4
+00 24        // movs  r4, #0
+03 94        // str   r4, [sp, #12]
+02 94        // str   r4, [sp, #8]
+01 34        // adds  r4, #1
+64 1A        // subs  r4, r4, r1
+07 94        // str   r4, [sp, #28]
+07 9C        // ldr   r4, [sp, #28]
+66 18        // adds  r6, r4, r1
+02 9C        // ldr   r4, [sp, #8]
+84 42        // cmp   r4, r0
+0F D3        // bcc.n 45a <core_init_matrix+0x72>
+05 9A        // ldr   r2, [sp, #20]
+03 21        // movs  r1, #3
+5A 60        // str   r2, [r3, #4]
+62 46        // mov   r2, ip
+9A 60        // str   r2, [r3, #8]
+04 9A        // ldr   r2, [sp, #16]
+18 60        // str   r0, [r3, #0]
+62 44        // add   r2, ip
+01 3A        // subs  r2, #1
+8A 43        // bics  r2, r1
+04 32        // adds  r2, #4
+DA 60        // str   r2, [r3, #12]
+09 B0        // add   sp, #36
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+01 22        // movs  r2, #1
+CB E7        // b.n   3f2 <core_init_matrix+0xa>
+03 9C        // ldr   r4, [sp, #12]
+65 00        // lsls  r5, r4, #1
+01 9C        // ldr   r4, [sp, #4]
+2C 19        // adds  r4, r5, r4
+27 00        // movs  r7, r4
+64 46        // mov   r4, ip
+01 9D        // ldr   r5, [sp, #4]
+64 1B        // subs  r4, r4, r5
+06 94        // str   r4, [sp, #24]
+72 43        // muls  r2, r6
+0F 4C        // ldr   r4, [pc, #60]
+22 40        // ands  r2, r4
+03 D5        // bpl.n 47c <core_init_matrix+0x94>
+0E 4C        // ldr   r4, [pc, #56]
+01 3A        // subs  r2, #1
+22 43        // orrs  r2, r4
+01 32        // adds  r2, #1
+B4 B2        // uxth  r4, r6
+06 9D        // ldr   r5, [sp, #24]
+A4 18        // adds  r4, r4, r2
+A4 B2        // uxth  r4, r4
+EC 53        // strh  r4, [r5, r7]
+B5 B2        // uxth  r5, r6
+64 19        // adds  r4, r4, r5
+FF 25        // movs  r5, #255
+2C 40        // ands  r4, r5
+BC 80        // strh  r4, [r7, #4]
+3C 00        // movs  r4, r7
+01 36        // adds  r6, #1
+02 34        // adds  r4, #2
+27 00        // movs  r7, r4
+B1 42        // cmp   r1, r6
+E7 D1        // bne.n 46c <core_init_matrix+0x84>
+02 9C        // ldr   r4, [sp, #8]
+09 18        // adds  r1, r1, r0
+01 34        // adds  r4, #1
+02 94        // str   r4, [sp, #8]
+03 9C        // ldr   r4, [sp, #12]
+24 18        // adds  r4, r4, r0
+03 94        // str   r4, [sp, #12]
+C1 E7        // b.n   430 <core_init_matrix+0x48>
+FF FF 00 80  // .word 0x8000ffff
+00 00 FF FF  // .word 0xffff0000
+// matrix_sum:
+00 23        // movs  r3, #0
+F0 B5        // push  {r4, r5, r6, r7, lr}
+84 46        // mov   ip, r0
+1E 00        // movs  r6, r3
+18 00        // movs  r0, r3
+1D 00        // movs  r5, r3
+1C 00        // movs  r4, r3
+85 B0        // sub   sp, #20
+01 91        // str   r1, [sp, #4]
+03 92        // str   r2, [sp, #12]
+66 45        // cmp   r6, ip
+01 D1        // bne.n 4d0 <matrix_sum+0x1c>
+05 B0        // add   sp, #20
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+01 99        // ldr   r1, [sp, #4]
+9A 00        // lsls  r2, r3, #2
+63 44        // add   r3, ip
+9F 00        // lsls  r7, r3, #2
+7F 18        // adds  r7, r7, r1
+52 18        // adds  r2, r2, r1
+02 97        // str   r7, [sp, #8]
+29 00        // movs  r1, r5
+15 68        // ldr   r5, [r2, #0]
+03 9F        // ldr   r7, [sp, #12]
+64 19        // adds  r4, r4, r5
+80 B2        // uxth  r0, r0
+A7 42        // cmp   r7, r4
+08 DA        // bge.n 4fe <matrix_sum+0x4a>
+00 24        // movs  r4, #0
+0A 30        // adds  r0, #10
+00 B2        // sxth  r0, r0
+02 99        // ldr   r1, [sp, #8]
+04 32        // adds  r2, #4
+8A 42        // cmp   r2, r1
+F1 D1        // bne.n 4de <matrix_sum+0x2a>
+01 36        // adds  r6, #1
+E4 E7        // b.n   4c8 <matrix_sum+0x14>
+01 27        // movs  r7, #1
+8D 42        // cmp   r5, r1
+00 DC        // bgt.n 506 <matrix_sum+0x52>
+00 27        // movs  r7, #0
+C0 19        // adds  r0, r0, r7
+00 B2        // sxth  r0, r0
+F2 E7        // b.n   4f2 <matrix_sum+0x3e>
+// matrix_mul_const:
+F0 B5        // push  {r4, r5, r6, r7, lr}
+85 B0        // sub   sp, #20
+02 91        // str   r1, [sp, #8]
+00 21        // movs  r1, #0
+0E 00        // movs  r6, r1
+03 93        // str   r3, [sp, #12]
+86 42        // cmp   r6, r0
+01 D1        // bne.n 520 <matrix_mul_const+0x14>
+05 B0        // add   sp, #20
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+02 9F        // ldr   r7, [sp, #8]
+4C 00        // lsls  r4, r1, #1
+8D 00        // lsls  r5, r1, #2
+09 18        // adds  r1, r1, r0
+7B 19        // adds  r3, r7, r5
+4F 00        // lsls  r7, r1, #1
+A4 18        // adds  r4, r4, r2
+01 93        // str   r3, [sp, #4]
+BF 18        // adds  r7, r7, r2
+00 23        // movs  r3, #0
+E5 5E        // ldrsh r5, [r4, r3]
+03 9B        // ldr   r3, [sp, #12]
+02 34        // adds  r4, #2
+5D 43        // muls  r5, r3
+01 9B        // ldr   r3, [sp, #4]
+20 C3        // stmia r3!, {r5}
+01 93        // str   r3, [sp, #4]
+BC 42        // cmp   r4, r7
+F5 D1        // bne.n 532 <matrix_mul_const+0x26>
+01 36        // adds  r6, #1
+E6 E7        // b.n   518 <matrix_mul_const+0xc>
+// matrix_add_const:
+F0 B5        // push  {r4, r5, r6, r7, lr}
+00 24        // movs  r4, #0
+25 00        // movs  r5, r4
+85 42        // cmp   r5, r0
+00 D1        // bne.n 556 <matrix_add_const+0xc>
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+63 00        // lsls  r3, r4, #1
+24 18        // adds  r4, r4, r0
+66 00        // lsls  r6, r4, #1
+5B 18        // adds  r3, r3, r1
+76 18        // adds  r6, r6, r1
+1F 88        // ldrh  r7, [r3, #0]
+BF 18        // adds  r7, r7, r2
+1F 80        // strh  r7, [r3, #0]
+02 33        // adds  r3, #2
+B3 42        // cmp   r3, r6
+F9 D1        // bne.n 560 <matrix_add_const+0x16>
+01 35        // adds  r5, #1
+EF E7        // b.n   550 <matrix_add_const+0x6>
+// matrix_mul_vect:
+F0 B5        // push  {r4, r5, r6, r7, lr}
+00 24        // movs  r4, #0
+85 B0        // sub   sp, #20
+02 92        // str   r2, [sp, #8]
+82 00        // lsls  r2, r0, #2
+8A 18        // adds  r2, r1, r2
+00 92        // str   r2, [sp, #0]
+42 00        // lsls  r2, r0, #1
+03 93        // str   r3, [sp, #12]
+01 92        // str   r2, [sp, #4]
+00 9B        // ldr   r3, [sp, #0]
+8B 42        // cmp   r3, r1
+01 D1        // bne.n 58e <matrix_mul_vect+0x1e>
+05 B0        // add   sp, #20
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+02 9A        // ldr   r2, [sp, #8]
+67 00        // lsls  r7, r4, #1
+D7 19        // adds  r7, r2, r7
+00 22        // movs  r2, #0
+15 00        // movs  r5, r2
+BE 5E        // ldrsh r6, [r7, r2]
+03 9B        // ldr   r3, [sp, #12]
+B4 46        // mov   ip, r6
+9E 5E        // ldrsh r6, [r3, r2]
+63 46        // mov   r3, ip
+5E 43        // muls  r6, r3
+01 9B        // ldr   r3, [sp, #4]
+02 32        // adds  r2, #2
+AD 19        // adds  r5, r5, r6
+93 42        // cmp   r3, r2
+F4 D1        // bne.n 598 <matrix_mul_vect+0x28>
+20 C1        // stmia r1!, {r5}
+24 18        // adds  r4, r4, r0
+E7 E7        // b.n   584 <matrix_mul_vect+0x14>
+// matrix_mul_matrix:
+F0 B5        // push  {r4, r5, r6, r7, lr}
+89 B0        // sub   sp, #36
+06 93        // str   r3, [sp, #24]
+43 00        // lsls  r3, r0, #1
+03 93        // str   r3, [sp, #12]
+00 23        // movs  r3, #0
+94 46        // mov   ip, r2
+1C 00        // movs  r4, r3
+05 91        // str   r1, [sp, #20]
+84 42        // cmp   r4, r0
+01 D1        // bne.n 5ce <matrix_mul_matrix+0x1a>
+09 B0        // add   sp, #36
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+5A 00        // lsls  r2, r3, #1
+62 44        // add   r2, ip
+C7 18        // adds  r7, r0, r3
+01 92        // str   r2, [sp, #4]
+7A 00        // lsls  r2, r7, #1
+62 44        // add   r2, ip
+04 92        // str   r2, [sp, #16]
+05 9A        // ldr   r2, [sp, #20]
+9B 00        // lsls  r3, r3, #2
+D3 18        // adds  r3, r2, r3
+02 93        // str   r3, [sp, #8]
+00 23        // movs  r3, #0
+00 25        // movs  r5, #0
+06 99        // ldr   r1, [sp, #24]
+5A 00        // lsls  r2, r3, #1
+8A 18        // adds  r2, r1, r2
+01 99        // ldr   r1, [sp, #4]
+00 92        // str   r2, [sp, #0]
+00 22        // movs  r2, #0
+8E 5E        // ldrsh r6, [r1, r2]
+00 9A        // ldr   r2, [sp, #0]
+07 96        // str   r6, [sp, #28]
+00 26        // movs  r6, #0
+96 5F        // ldrsh r6, [r2, r6]
+07 9A        // ldr   r2, [sp, #28]
+02 31        // adds  r1, #2
+56 43        // muls  r6, r2
+03 9A        // ldr   r2, [sp, #12]
+AD 19        // adds  r5, r5, r6
+00 9E        // ldr   r6, [sp, #0]
+B2 18        // adds  r2, r6, r2
+00 92        // str   r2, [sp, #0]
+04 9A        // ldr   r2, [sp, #16]
+91 42        // cmp   r1, r2
+EE D1        // bne.n 5f2 <matrix_mul_matrix+0x3e>
+02 99        // ldr   r1, [sp, #8]
+9A 00        // lsls  r2, r3, #2
+01 33        // adds  r3, #1
+8D 50        // str   r5, [r1, r2]
+98 42        // cmp   r0, r3
+E2 D1        // bne.n 5e6 <matrix_mul_matrix+0x32>
+3B 00        // movs  r3, r7
+01 34        // adds  r4, #1
+CF E7        // b.n   5c6 <matrix_mul_matrix+0x12>
+// matrix_mul_matrix_bitextract:
+F0 B5        // push  {r4, r5, r6, r7, lr}
+89 B0        // sub   sp, #36
+07 93        // str   r3, [sp, #28]
+43 00        // lsls  r3, r0, #1
+05 93        // str   r3, [sp, #20]
+00 23        // movs  r3, #0
+1D 00        // movs  r5, r3
+06 91        // str   r1, [sp, #24]
+01 92        // str   r2, [sp, #4]
+85 42        // cmp   r5, r0
+01 D1        // bne.n 640 <matrix_mul_matrix_bitextract+0x1a>
+09 B0        // add   sp, #36
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+01 99        // ldr   r1, [sp, #4]
+5A 00        // lsls  r2, r3, #1
+52 18        // adds  r2, r2, r1
+03 92        // str   r2, [sp, #12]
+C2 18        // adds  r2, r0, r3
+94 46        // mov   ip, r2
+52 00        // lsls  r2, r2, #1
+52 18        // adds  r2, r2, r1
+02 92        // str   r2, [sp, #8]
+06 9A        // ldr   r2, [sp, #24]
+9B 00        // lsls  r3, r3, #2
+D3 18        // adds  r3, r2, r3
+00 22        // movs  r2, #0
+04 93        // str   r3, [sp, #16]
+00 26        // movs  r6, #0
+07 9B        // ldr   r3, [sp, #28]
+51 00        // lsls  r1, r2, #1
+5B 18        // adds  r3, r3, r1
+03 9C        // ldr   r4, [sp, #12]
+00 93        // str   r3, [sp, #0]
+00 23        // movs  r3, #0
+E7 5E        // ldrsh r7, [r4, r3]
+00 9B        // ldr   r3, [sp, #0]
+02 34        // adds  r4, #2
+00 21        // movs  r1, #0
+5B 5E        // ldrsh r3, [r3, r1]
+0F 21        // movs  r1, #15
+7B 43        // muls  r3, r7
+9F 10        // asrs  r7, r3, #2
+0F 40        // ands  r7, r1
+5B 11        // asrs  r3, r3, #5
+70 31        // adds  r1, #112
+0B 40        // ands  r3, r1
+7B 43        // muls  r3, r7
+00 99        // ldr   r1, [sp, #0]
+F6 18        // adds  r6, r6, r3
+05 9B        // ldr   r3, [sp, #20]
+CB 18        // adds  r3, r1, r3
+00 93        // str   r3, [sp, #0]
+02 9B        // ldr   r3, [sp, #8]
+A3 42        // cmp   r3, r4
+E9 D1        // bne.n 668 <matrix_mul_matrix_bitextract+0x42>
+04 99        // ldr   r1, [sp, #16]
+93 00        // lsls  r3, r2, #2
+01 32        // adds  r2, #1
+CE 50        // str   r6, [r1, r3]
+90 42        // cmp   r0, r2
+DD D1        // bne.n 65c <matrix_mul_matrix_bitextract+0x36>
+63 46        // mov   r3, ip
+01 35        // adds  r5, #1
+C8 E7        // b.n   638 <matrix_mul_matrix_bitextract+0x12>
+00 DE        // udf   #0
+// core_init_state:
+03 00        // movs  r3, r0
+F7 B5        // push  {r0, r1, r2, r4, r5, r6, r7, lr}
+84 46        // mov   ip, r0
+00 20        // movs  r0, #0
+01 3B        // subs  r3, #1
+16 00        // movs  r6, r2
+01 93        // str   r3, [sp, #4]
+02 00        // movs  r2, r0
+03 00        // movs  r3, r0
+01 31        // adds  r1, #1
+89 B2        // uxth  r1, r1
+9F 18        // adds  r7, r3, r2
+01 9D        // ldr   r5, [sp, #4]
+7C 1C        // adds  r4, r7, #1
+00 94        // str   r4, [sp, #0]
+AC 42        // cmp   r4, r5
+03 D3        // bcc.n 6d2 <core_init_state+0x2a>
+00 22        // movs  r2, #0
+63 45        // cmp   r3, ip
+29 D3        // bcc.n 724 <core_init_state+0x7c>
+F7 BD        // pop   {r0, r1, r2, r4, r5, r6, r7, pc}
+00 2A        // cmp   r2, #0
+0A D0        // beq.n 6ec <core_init_state+0x44>
+F3 18        // adds  r3, r6, r3
+00 24        // movs  r4, #0
+1D 00        // movs  r5, r3
+03 5D        // ldrb  r3, [r0, r4]
+2B 55        // strb  r3, [r5, r4]
+01 34        // adds  r4, #1
+A2 42        // cmp   r2, r4
+FA D1        // bne.n 6dc <core_init_state+0x34>
+2C 23        // movs  r3, #44
+F3 55        // strb  r3, [r6, r7]
+00 9B        // ldr   r3, [sp, #0]
+03 24        // movs  r4, #3
+07 20        // movs  r0, #7
+0A B2        // sxth  r2, r1
+D2 10        // asrs  r2, r2, #3
+22 40        // ands  r2, r4
+08 40        // ands  r0, r1
+92 00        // lsls  r2, r2, #2
+07 28        // cmp   r0, #7
+10 D0        // beq.n 720 <core_init_state+0x78>
+04 28        // cmp   r0, #4
+0C D8        // bhi.n 71c <core_init_state+0x74>
+03 38        // subs  r0, #3
+01 28        // cmp   r0, #1
+05 D9        // bls.n 714 <core_init_state+0x6c>
+08 48        // ldr   r0, [pc, #32]
+80 58        // ldr   r0, [r0, r2]
+04 22        // movs  r2, #4
+01 31        // adds  r1, #1
+89 B2        // uxth  r1, r1
+D4 E7        // b.n   6be <core_init_state+0x16>
+06 48        // ldr   r0, [pc, #24]
+80 58        // ldr   r0, [r0, r2]
+08 22        // movs  r2, #8
+F8 E7        // b.n   70e <core_init_state+0x66>
+05 48        // ldr   r0, [pc, #20]
+FA E7        // b.n   716 <core_init_state+0x6e>
+05 48        // ldr   r0, [pc, #20]
+F8 E7        // b.n   716 <core_init_state+0x6e>
+F2 54        // strb  r2, [r6, r3]
+01 33        // adds  r3, #1
+D0 E7        // b.n   6cc <core_init_state+0x24>
+C0 46        // nop
+04 17 00 00  // .word 0x00001704
+F4 16 00 00  // .word 0x000016f4
+E4 16 00 00  // .word 0x000016e4
+D4 16 00 00  // .word 0x000016d4
+// core_state_transition:
+F0 B5        // push  {r4, r5, r6, r7, lr}
+02 68        // ldr   r2, [r0, #0]
+04 00        // movs  r4, r0
+02 26        // movs  r6, #2
+00 20        // movs  r0, #0
+20 27        // movs  r7, #32
+13 78        // ldrb  r3, [r2, #0]
+00 2B        // cmp   r3, #0
+01 D0        // beq.n 752 <core_state_transition+0x16>
+01 28        // cmp   r0, #1
+01 D1        // bne.n 756 <core_state_transition+0x1a>
+22 60        // str   r2, [r4, #0]
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+01 32        // adds  r2, #1
+2C 2B        // cmp   r3, #44
+FA D0        // beq.n 752 <core_state_transition+0x16>
+07 28        // cmp   r0, #7
+F3 D8        // bhi.n 748 <core_state_transition+0xc>
+00 F0 A2 FC  // bl    10a8 <__gnu_thumb1_case_sqi>
+04 F2 20 51  // .word 0x5120f204
+34 41 5B 63  // .word 0x635b4134
+2B 3B        // subs  r3, #43
+18 00        // movs  r0, r3
+0E 2B        // cmp   r3, #14
+10 D8        // bhi.n 796 <core_state_transition+0x5a>
+00 F0 A2 FC  // bl    10bc <__gnu_thumb1_case_uqi>
+14 0F 14 0D  // .word 0x0d140f14
+0F 08 08 08  // .word 0x0808080f
+08 08 08 08  // .word 0x08080808
+08 08        // .short 0x0808
+08           // .byte 0x08
+00           // .byte 0x00
+04 20        // movs  r0, #4
+0B 68        // ldr   r3, [r1, #0]
+01 33        // adds  r3, #1
+0B 60        // str   r3, [r1, #0]
+DA E7        // b.n   748 <core_state_transition+0xc>
+05 20        // movs  r0, #5
+F9 E7        // b.n   78a <core_state_transition+0x4e>
+4B 68        // ldr   r3, [r1, #4]
+01 20        // movs  r0, #1
+01 33        // adds  r3, #1
+4B 60        // str   r3, [r1, #4]
+F4 E7        // b.n   78a <core_state_transition+0x4e>
+02 20        // movs  r0, #2
+F2 E7        // b.n   78a <core_state_transition+0x4e>
+30 25        // movs  r5, #48
+6D 42        // negs  r5, r5
+AC 46        // mov   ip, r5
+9C 44        // add   ip, r3
+65 46        // mov   r5, ip
+88 68        // ldr   r0, [r1, #8]
+01 30        // adds  r0, #1
+09 2D        // cmp   r5, #9
+04 D9        // bls.n 7c0 <core_state_transition+0x84>
+2E 2B        // cmp   r3, #46
+05 D1        // bne.n 7c6 <core_state_transition+0x8a>
+88 60        // str   r0, [r1, #8]
+05 20        // movs  r0, #5
+C3 E7        // b.n   748 <core_state_transition+0xc>
+88 60        // str   r0, [r1, #8]
+04 20        // movs  r0, #4
+C0 E7        // b.n   748 <core_state_transition+0xc>
+88 60        // str   r0, [r1, #8]
+01 20        // movs  r0, #1
+BD E7        // b.n   748 <core_state_transition+0xc>
+2E 2B        // cmp   r3, #46
+03 D1        // bne.n 7d8 <core_state_transition+0x9c>
+0B 69        // ldr   r3, [r1, #16]
+01 33        // adds  r3, #1
+0B 61        // str   r3, [r1, #16]
+F1 E7        // b.n   7bc <core_state_transition+0x80>
+30 3B        // subs  r3, #48
+09 2B        // cmp   r3, #9
+F1 D9        // bls.n 7c2 <core_state_transition+0x86>
+0B 69        // ldr   r3, [r1, #16]
+01 33        // adds  r3, #1
+0B 61        // str   r3, [r1, #16]
+F0 E7        // b.n   7c8 <core_state_transition+0x8c>
+18 00        // movs  r0, r3
+B8 43        // bics  r0, r7
+45 28        // cmp   r0, #69
+04 D1        // bne.n 7f8 <core_state_transition+0xbc>
+4B 69        // ldr   r3, [r1, #20]
+42 38        // subs  r0, #66
+01 33        // adds  r3, #1
+4B 61        // str   r3, [r1, #20]
+A7 E7        // b.n   748 <core_state_transition+0xc>
+30 3B        // subs  r3, #48
+09 2B        // cmp   r3, #9
+DE D9        // bls.n 7bc <core_state_transition+0x80>
+4B 69        // ldr   r3, [r1, #20]
+01 33        // adds  r3, #1
+4B 61        // str   r3, [r1, #20]
+E0 E7        // b.n   7c8 <core_state_transition+0x8c>
+C8 68        // ldr   r0, [r1, #12]
+2B 3B        // subs  r3, #43
+B3 43        // bics  r3, r6
+01 30        // adds  r0, #1
+DB B2        // uxtb  r3, r3
+C8 60        // str   r0, [r1, #12]
+06 20        // movs  r0, #6
+00 2B        // cmp   r3, #0
+D7 D1        // bne.n 7c8 <core_state_transition+0x8c>
+96 E7        // b.n   748 <core_state_transition+0xc>
+88 69        // ldr   r0, [r1, #24]
+30 3B        // subs  r3, #48
+01 30        // adds  r0, #1
+88 61        // str   r0, [r1, #24]
+09 2B        // cmp   r3, #9
+D0 D8        // bhi.n 7c8 <core_state_transition+0x8c>
+07 20        // movs  r0, #7
+8E E7        // b.n   748 <core_state_transition+0xc>
+30 3B        // subs  r3, #48
+09 2B        // cmp   r3, #9
+FA D9        // bls.n 826 <core_state_transition+0xea>
+4B 68        // ldr   r3, [r1, #4]
+01 33        // adds  r3, #1
+4B 60        // str   r3, [r1, #4]
+C7 E7        // b.n   7c8 <core_state_transition+0x8c>
+// crcu8:
+30 B5        // push  {r4, r5, lr}
+08 22        // movs  r2, #8
+01 25        // movs  r5, #1
+04 00        // movs  r4, r0
+08 00        // movs  r0, r1
+07 49        // ldr   r1, [pc, #28]
+23 00        // movs  r3, r4
+43 40        // eors  r3, r0
+2B 40        // ands  r3, r5
+5B 42        // negs  r3, r3
+40 08        // lsrs  r0, r0, #1
+0B 40        // ands  r3, r1
+01 3A        // subs  r2, #1
+58 40        // eors  r0, r3
+D2 B2        // uxtb  r2, r2
+64 08        // lsrs  r4, r4, #1
+80 B2        // uxth  r0, r0
+00 2A        // cmp   r2, #0
+F2 D1        // bne.n 844 <crcu8+0xc>
+30 BD        // pop   {r4, r5, pc}
+01 A0 FF FF  // .word 0xffffa001
+// crcu16:
+10 B5        // push  {r4, lr}
+04 00        // movs  r4, r0
+C0 B2        // uxtb  r0, r0
+FF F7 E5 FF  // bl    838 <crcu8>
+01 00        // movs  r1, r0
+20 0A        // lsrs  r0, r4, #8
+FF F7 E1 FF  // bl    838 <crcu8>
+10 BD        // pop   {r4, pc}
+// core_bench_list:
+F0 B5        // push  {r4, r5, r6, r7, lr}
+00 26        // movs  r6, #0
+0F 00        // movs  r7, r1
+89 B0        // sub   sp, #36
+03 90        // str   r0, [sp, #12]
+04 91        // str   r1, [sp, #16]
+04 22        // movs  r2, #4
+83 5E        // ldrsh r3, [r0, r2]
+44 6A        // ldr   r4, [r0, #36]
+05 93        // str   r3, [sp, #20]
+06 AB        // add   r3, sp, #24
+9E 80        // strh  r6, [r3, #4]
+02 96        // str   r6, [sp, #8]
+01 96        // str   r6, [sp, #4]
+00 96        // str   r6, [sp, #0]
+05 9B        // ldr   r3, [sp, #20]
+07 AD        // add   r5, sp, #28
+9E 42        // cmp   r6, r3
+32 DB        // blt.n 904 <core_bench_list+0x8c>
+01 9B        // ldr   r3, [sp, #4]
+02 9A        // ldr   r2, [sp, #8]
+9B 00        // lsls  r3, r3, #2
+9B 1A        // subs  r3, r3, r2
+00 9A        // ldr   r2, [sp, #0]
+D3 18        // adds  r3, r2, r3
+9B B2        // uxth  r3, r3
+00 93        // str   r3, [sp, #0]
+04 9B        // ldr   r3, [sp, #16]
+00 2B        // cmp   r3, #0
+05 DD        // ble.n 8c0 <core_bench_list+0x48>
+20 00        // movs  r0, r4
+3A 49        // ldr   r1, [pc, #232]
+03 9A        // ldr   r2, [sp, #12]
+FF F7 DE FC  // bl    27a <core_list_mergesort>
+04 00        // movs  r4, r0
+20 68        // ldr   r0, [r4, #0]
+FF F7 AA FC  // bl    21a <core_list_remove>
+29 00        // movs  r1, r5
+06 00        // movs  r6, r0
+20 00        // movs  r0, r4
+6F 80        // strh  r7, [r5, #2]
+FF F7 AF FC  // bl    230 <core_list_find>
+27 68        // ldr   r7, [r4, #0]
+05 1E        // subs  r5, r0, #0
+52 D1        // bne.n 97e <core_bench_list+0x106>
+3D 00        // movs  r5, r7
+00 2D        // cmp   r5, #0
+4F D1        // bne.n 97e <core_bench_list+0x106>
+73 68        // ldr   r3, [r6, #4]
+7A 68        // ldr   r2, [r7, #4]
+20 00        // movs  r0, r4
+72 60        // str   r2, [r6, #4]
+7B 60        // str   r3, [r7, #4]
+3B 68        // ldr   r3, [r7, #0]
+2A 00        // movs  r2, r5
+33 60        // str   r3, [r6, #0]
+2D 49        // ldr   r1, [pc, #180]
+3E 60        // str   r6, [r7, #0]
+FF F7 C2 FC  // bl    27a <core_list_mergesort>
+05 00        // movs  r5, r0
+06 68        // ldr   r6, [r0, #0]
+00 2E        // cmp   r6, #0
+47 D1        // bne.n 98e <core_bench_list+0x116>
+00 98        // ldr   r0, [sp, #0]
+09 B0        // add   sp, #36
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+FF 23        // movs  r3, #255
+29 00        // movs  r1, r5
+33 40        // ands  r3, r6
+20 00        // movs  r0, r4
+2B 80        // strh  r3, [r5, #0]
+6F 80        // strh  r7, [r5, #2]
+FF F7 8E FC  // bl    230 <core_list_find>
+05 00        // movs  r5, r0
+20 00        // movs  r0, r4
+FF F7 A5 FC  // bl    266 <core_list_reverse>
+04 00        // movs  r4, r0
+00 2D        // cmp   r5, #0
+14 D1        // bne.n 94c <core_bench_list+0xd4>
+01 22        // movs  r2, #1
+02 9B        // ldr   r3, [sp, #8]
+01 33        // adds  r3, #1
+9B B2        // uxth  r3, r3
+02 93        // str   r3, [sp, #8]
+03 68        // ldr   r3, [r0, #0]
+5B 68        // ldr   r3, [r3, #4]
+5B 78        // ldrb  r3, [r3, #1]
+5B B2        // sxtb  r3, r3
+13 40        // ands  r3, r2
+00 9A        // ldr   r2, [sp, #0]
+D3 18        // adds  r3, r2, r3
+9B B2        // uxth  r3, r3
+00 93        // str   r3, [sp, #0]
+00 2F        // cmp   r7, #0
+01 DB        // blt.n 946 <core_bench_list+0xce>
+01 37        // adds  r7, #1
+3F B2        // sxth  r7, r7
+01 36        // adds  r6, #1
+36 B2        // sxth  r6, r6
+A4 E7        // b.n   896 <core_bench_list+0x1e>
+6B 68        // ldr   r3, [r5, #4]
+00 22        // movs  r2, #0
+9B 5E        // ldrsh r3, [r3, r2]
+01 22        // movs  r2, #1
+13 42        // tst   r3, r2
+05 D0        // beq.n 964 <core_bench_list+0xec>
+5B 12        // asrs  r3, r3, #9
+13 40        // ands  r3, r2
+00 9A        // ldr   r2, [sp, #0]
+D3 18        // adds  r3, r2, r3
+9B B2        // uxth  r3, r3
+00 93        // str   r3, [sp, #0]
+2B 68        // ldr   r3, [r5, #0]
+00 2B        // cmp   r3, #0
+04 D0        // beq.n 974 <core_bench_list+0xfc>
+1A 68        // ldr   r2, [r3, #0]
+2A 60        // str   r2, [r5, #0]
+22 68        // ldr   r2, [r4, #0]
+1A 60        // str   r2, [r3, #0]
+23 60        // str   r3, [r4, #0]
+01 9B        // ldr   r3, [sp, #4]
+01 33        // adds  r3, #1
+9B B2        // uxth  r3, r3
+01 93        // str   r3, [sp, #4]
+DF E7        // b.n   93e <core_bench_list+0xc6>
+63 68        // ldr   r3, [r4, #4]
+00 99        // ldr   r1, [sp, #0]
+18 88        // ldrh  r0, [r3, #0]
+FF F7 6E FF  // bl    864 <crcu16>
+2D 68        // ldr   r5, [r5, #0]
+00 90        // str   r0, [sp, #0]
+A5 E7        // b.n   8da <core_bench_list+0x62>
+6B 68        // ldr   r3, [r5, #4]
+00 99        // ldr   r1, [sp, #0]
+18 88        // ldrh  r0, [r3, #0]
+FF F7 66 FF  // bl    864 <crcu16>
+36 68        // ldr   r6, [r6, #0]
+00 90        // str   r0, [sp, #0]
+AD E7        // b.n   8fa <core_bench_list+0x82>
+C0 46        // nop
+E5 0B 00 00  // .word 0x00000be5
+A9 00 00 00  // .word 0x000000a9
+// matrix_test:
+F0 B5        // push  {r4, r5, r6, r7, lr}
+16 00        // movs  r6, r2
+04 00        // movs  r4, r0
+0D 00        // movs  r5, r1
+85 B0        // sub   sp, #20
+03 93        // str   r3, [sp, #12]
+0A AB        // add   r3, sp, #40
+00 22        // movs  r2, #0
+9B 5E        // ldrsh r3, [r3, r2]
+31 00        // movs  r1, r6
+02 93        // str   r3, [sp, #8]
+02 9A        // ldr   r2, [sp, #8]
+27 4B        // ldr   r3, [pc, #156]
+1A 43        // orrs  r2, r3
+01 92        // str   r2, [sp, #4]
+02 9A        // ldr   r2, [sp, #8]
+FF F7 BF FD  // bl    54a <matrix_add_const>
+02 9B        // ldr   r3, [sp, #8]
+32 00        // movs  r2, r6
+29 00        // movs  r1, r5
+20 00        // movs  r0, r4
+FF F7 9A FD  // bl    50c <matrix_mul_const>
+01 9A        // ldr   r2, [sp, #4]
+29 00        // movs  r1, r5
+20 00        // movs  r0, r4
+FF F7 69 FD  // bl    4b4 <matrix_sum>
+00 21        // movs  r1, #0
+80 B2        // uxth  r0, r0
+FF F7 3D FF  // bl    864 <crcu16>
+03 9B        // ldr   r3, [sp, #12]
+07 00        // movs  r7, r0
+32 00        // movs  r2, r6
+29 00        // movs  r1, r5
+20 00        // movs  r0, r4
+FF F7 BC FD  // bl    570 <matrix_mul_vect>
+01 9A        // ldr   r2, [sp, #4]
+29 00        // movs  r1, r5
+20 00        // movs  r0, r4
+FF F7 59 FD  // bl    4b4 <matrix_sum>
+39 00        // movs  r1, r7
+80 B2        // uxth  r0, r0
+FF F7 2D FF  // bl    864 <crcu16>
+03 9B        // ldr   r3, [sp, #12]
+07 00        // movs  r7, r0
+32 00        // movs  r2, r6
+29 00        // movs  r1, r5
+20 00        // movs  r0, r4
+FF F7 CE FD  // bl    5b4 <matrix_mul_matrix>
+01 9A        // ldr   r2, [sp, #4]
+29 00        // movs  r1, r5
+20 00        // movs  r0, r4
+FF F7 49 FD  // bl    4b4 <matrix_sum>
+39 00        // movs  r1, r7
+80 B2        // uxth  r0, r0
+FF F7 1D FF  // bl    864 <crcu16>
+03 9B        // ldr   r3, [sp, #12]
+07 00        // movs  r7, r0
+32 00        // movs  r2, r6
+29 00        // movs  r1, r5
+20 00        // movs  r0, r4
+FF F7 F7 FD  // bl    626 <matrix_mul_matrix_bitextract>
+01 9A        // ldr   r2, [sp, #4]
+29 00        // movs  r1, r5
+20 00        // movs  r0, r4
+FF F7 39 FD  // bl    4b4 <matrix_sum>
+39 00        // movs  r1, r7
+80 B2        // uxth  r0, r0
+FF F7 0D FF  // bl    864 <crcu16>
+02 9B        // ldr   r3, [sp, #8]
+05 00        // movs  r5, r0
+5A 42        // negs  r2, r3
+20 00        // movs  r0, r4
+31 00        // movs  r1, r6
+12 B2        // sxth  r2, r2
+FF F7 78 FD  // bl    54a <matrix_add_const>
+28 B2        // sxth  r0, r5
+05 B0        // add   sp, #20
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+00 F0 FF FF  // .word 0xfffff000
+// core_bench_matrix:
+13 B5        // push  {r0, r1, r4, lr}
+00 91        // str   r1, [sp, #0]
+83 68        // ldr   r3, [r0, #8]
+14 00        // movs  r4, r2
+42 68        // ldr   r2, [r0, #4]
+C1 68        // ldr   r1, [r0, #12]
+00 68        // ldr   r0, [r0, #0]
+FF F7 99 FF  // bl    9a8 <matrix_test>
+21 00        // movs  r1, r4
+80 B2        // uxth  r0, r0
+FF F7 F3 FE  // bl    864 <crcu16>
+16 BD        // pop   {r1, r2, r4, pc}
+// crcu32:
+10 B5        // push  {r4, lr}
+04 00        // movs  r4, r0
+80 B2        // uxth  r0, r0
+FF F7 ED FE  // bl    864 <crcu16>
+01 00        // movs  r1, r0
+20 0C        // lsrs  r0, r4, #16
+FF F7 E9 FE  // bl    864 <crcu16>
+10 BD        // pop   {r4, pc}
+// core_bench_state:
+F0 B5        // push  {r4, r5, r6, r7, lr}
+97 B0        // sub   sp, #92
+03 93        // str   r3, [sp, #12]
+1C AB        // add   r3, sp, #112
+02 92        // str   r2, [sp, #8]
+00 22        // movs  r2, #0
+9B 5E        // ldrsh r3, [r3, r2]
+05 00        // movs  r5, r0
+01 93        // str   r3, [sp, #4]
+1D AB        // add   r3, sp, #116
+1E 88        // ldrh  r6, [r3, #0]
+00 23        // movs  r3, #0
+0C 00        // movs  r4, r1
+1A 00        // movs  r2, r3
+05 91        // str   r1, [sp, #20]
+28 20        // movs  r0, #40
+04 A9        // add   r1, sp, #16
+09 18        // adds  r1, r1, r0
+CA 50        // str   r2, [r1, r3]
+20 38        // subs  r0, #32
+04 A9        // add   r1, sp, #16
+09 18        // adds  r1, r1, r0
+CA 50        // str   r2, [r1, r3]
+04 33        // adds  r3, #4
+20 2B        // cmp   r3, #32
+F4 D1        // bne.n ab2 <core_bench_state+0x1e>
+05 9B        // ldr   r3, [sp, #20]
+1B 78        // ldrb  r3, [r3, #0]
+00 2B        // cmp   r3, #0
+1F D1        // bne.n b10 <core_bench_state+0x7c>
+27 00        // movs  r7, r4
+23 00        // movs  r3, r4
+65 19        // adds  r5, r4, r5
+9D 42        // cmp   r5, r3
+24 D8        // bhi.n b24 <core_bench_state+0x90>
+05 94        // str   r4, [sp, #20]
+05 9B        // ldr   r3, [sp, #20]
+1B 78        // ldrb  r3, [r3, #0]
+00 2B        // cmp   r3, #0
+28 D1        // bne.n b36 <core_bench_state+0xa2>
+05 94        // str   r4, [sp, #20]
+BD 42        // cmp   r5, r7
+2F D8        // bhi.n b4a <core_bench_state+0xb6>
+00 24        // movs  r4, #0
+0E AD        // add   r5, sp, #56
+08 22        // movs  r2, #8
+04 AB        // add   r3, sp, #16
+9B 18        // adds  r3, r3, r2
+31 00        // movs  r1, r6
+18 59        // ldr   r0, [r3, r4]
+FF F7 C2 FF  // bl    a80 <crcu32>
+01 00        // movs  r1, r0
+60 59        // ldr   r0, [r4, r5]
+FF F7 BE FF  // bl    a80 <crcu32>
+04 34        // adds  r4, #4
+06 00        // movs  r6, r0
+20 2C        // cmp   r4, #32
+F0 D1        // bne.n aee <core_bench_state+0x5a>
+17 B0        // add   sp, #92
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+0E A9        // add   r1, sp, #56
+05 A8        // add   r0, sp, #20
+FF F7 12 FE  // bl    73c <core_state_transition>
+06 AA        // add   r2, sp, #24
+80 00        // lsls  r0, r0, #2
+83 58        // ldr   r3, [r0, r2]
+01 33        // adds  r3, #1
+83 50        // str   r3, [r0, r2]
+D1 E7        // b.n   ac8 <core_bench_state+0x34>
+1A 78        // ldrb  r2, [r3, #0]
+2C 2A        // cmp   r2, #44
+02 D0        // beq.n b30 <core_bench_state+0x9c>
+02 99        // ldr   r1, [sp, #8]
+4A 40        // eors  r2, r1
+1A 70        // strb  r2, [r3, #0]
+01 9A        // ldr   r2, [sp, #4]
+9B 18        // adds  r3, r3, r2
+CF E7        // b.n   ad6 <core_bench_state+0x42>
+0E A9        // add   r1, sp, #56
+05 A8        // add   r0, sp, #20
+FF F7 FF FD  // bl    73c <core_state_transition>
+06 AA        // add   r2, sp, #24
+80 00        // lsls  r0, r0, #2
+83 58        // ldr   r3, [r0, r2]
+01 33        // adds  r3, #1
+83 50        // str   r3, [r0, r2]
+C8 E7        // b.n   adc <core_bench_state+0x48>
+3B 78        // ldrb  r3, [r7, #0]
+2C 2B        // cmp   r3, #44
+02 D0        // beq.n b56 <core_bench_state+0xc2>
+03 9A        // ldr   r2, [sp, #12]
+53 40        // eors  r3, r2
+3B 70        // strb  r3, [r7, #0]
+01 9B        // ldr   r3, [sp, #4]
+FF 18        // adds  r7, r7, r3
+C4 E7        // b.n   ae6 <core_bench_state+0x52>
+// calc_func:
+F7 B5        // push  {r0, r1, r2, r4, r5, r6, r7, lr}
+00 23        // movs  r3, #0
+C5 5E        // ldrsh r5, [r0, r3]
+06 00        // movs  r6, r0
+0C 00        // movs  r4, r1
+2B 06        // lsls  r3, r5, #24
+02 D5        // bpl.n b70 <calc_func+0x14>
+7F 20        // movs  r0, #127
+28 40        // ands  r0, r5
+FE BD        // pop   {r1, r2, r3, r4, r5, r6, r7, pc}
+11 23        // movs  r3, #17
+07 20        // movs  r0, #7
+2F 00        // movs  r7, r5
+6A 06        // lsls  r2, r5, #25
+12 0F        // lsrs  r2, r2, #28
+53 43        // muls  r3, r2
+07 40        // ands  r7, r0
+22 8F        // ldrh  r2, [r4, #56]
+19 B2        // sxth  r1, r3
+05 42        // tst   r5, r0
+10 D0        // beq.n ba8 <calc_func+0x4c>
+01 2F        // cmp   r7, #1
+22 D0        // beq.n bd0 <calc_func+0x74>
+2F 00        // movs  r7, r5
+21 8F        // ldrh  r1, [r4, #56]
+B8 B2        // uxth  r0, r7
+FF F7 68 FE  // bl    864 <crcu16>
+FF 23        // movs  r3, #255
+20 87        // strh  r0, [r4, #56]
+7F 20        // movs  r0, #127
+9D 43        // bics  r5, r3
+38 40        // ands  r0, r7
+05 43        // orrs  r5, r0
+7F 3B        // subs  r3, #127
+2B 43        // orrs  r3, r5
+33 80        // strh  r3, [r6, #0]
+E2 E7        // b.n   b6e <calc_func+0x12>
+21 2B        // cmp   r3, #33
+00 D8        // bhi.n bae <calc_func+0x52>
+22 21        // movs  r1, #34
+02 20        // movs  r0, #2
+23 5E        // ldrsh r3, [r4, r0]
+00 27        // movs  r7, #0
+E0 5F        // ldrsh r0, [r4, r7]
+01 92        // str   r2, [sp, #4]
+00 91        // str   r1, [sp, #0]
+02 00        // movs  r2, r0
+61 69        // ldr   r1, [r4, #20]
+A0 69        // ldr   r0, [r4, #24]
+FF F7 68 FF  // bl    a94 <core_bench_state>
+E3 8F        // ldrh  r3, [r4, #62]
+07 B2        // sxth  r7, r0
+00 2B        // cmp   r3, #0
+DF D1        // bne.n b8c <calc_func+0x30>
+E0 87        // strh  r0, [r4, #62]
+DD E7        // b.n   b8c <calc_func+0x30>
+20 00        // movs  r0, r4
+28 30        // adds  r0, #40
+FF F7 46 FF  // bl    a64 <core_bench_matrix>
+A3 8F        // ldrh  r3, [r4, #60]
+07 B2        // sxth  r7, r0
+00 2B        // cmp   r3, #0
+D5 D1        // bne.n b8c <calc_func+0x30>
+A0 87        // strh  r0, [r4, #60]
+D3 E7        // b.n   b8c <calc_func+0x30>
+// cmp_complex:
+70 B5        // push  {r4, r5, r6, lr}
+0E 00        // movs  r6, r1
+11 00        // movs  r1, r2
+15 00        // movs  r5, r2
+FF F7 B6 FF  // bl    b5c <calc_func>
+29 00        // movs  r1, r5
+04 00        // movs  r4, r0
+30 00        // movs  r0, r6
+FF F7 B1 FF  // bl    b5c <calc_func>
+20 1A        // subs  r0, r4, r0
+70 BD        // pop   {r4, r5, r6, pc}
+// iterate:
+70 B5        // push  {r4, r5, r6, lr}
+00 25        // movs  r5, #0
+04 00        // movs  r4, r0
+C6 69        // ldr   r6, [r0, #28]
+85 63        // str   r5, [r0, #56]
+C5 63        // str   r5, [r0, #60]
+B5 42        // cmp   r5, r6
+01 D1        // bne.n c12 <iterate+0x14>
+00 20        // movs  r0, #0
+70 BD        // pop   {r4, r5, r6, pc}
+01 21        // movs  r1, #1
+20 00        // movs  r0, r4
+FF F7 2F FE  // bl    878 <core_bench_list>
+21 8F        // ldrh  r1, [r4, #56]
+FF F7 22 FE  // bl    864 <crcu16>
+01 21        // movs  r1, #1
+20 87        // strh  r0, [r4, #56]
+49 42        // negs  r1, r1
+20 00        // movs  r0, r4
+FF F7 26 FE  // bl    878 <core_bench_list>
+21 8F        // ldrh  r1, [r4, #56]
+FF F7 19 FE  // bl    864 <crcu16>
+20 87        // strh  r0, [r4, #56]
+00 2D        // cmp   r5, #0
+00 D1        // bne.n c3a <iterate+0x3c>
+60 87        // strh  r0, [r4, #58]
+01 35        // adds  r5, #1
+E5 E7        // b.n   c0a <iterate+0xc>
+00 DE        // udf   #0
+// main:
+80 23        // movs  r3, #128
+00 22        // movs  r2, #0
+F0 B5        // push  {r4, r5, r6, r7, lr}
+9B 05        // lsls  r3, r3, #22
+46 21        // movs  r1, #70
+97 B0        // sub   sp, #92
+1A 60        // str   r2, [r3, #0]
+01 23        // movs  r3, #1
+04 AA        // add   r2, sp, #16
+52 18        // adds  r2, r2, r1
+13 70        // strb  r3, [r2, #0]
+CB 4B        // ldr   r3, [pc, #812]
+05 AC        // add   r4, sp, #20
+1B 68        // ldr   r3, [r3, #0]
+CA 4A        // ldr   r2, [pc, #808]
+23 80        // strh  r3, [r4, #0]
+CA 4B        // ldr   r3, [pc, #808]
+1B 68        // ldr   r3, [r3, #0]
+63 80        // strh  r3, [r4, #2]
+CA 4B        // ldr   r3, [pc, #808]
+1B 68        // ldr   r3, [r3, #0]
+12 68        // ldr   r2, [r2, #0]
+1B B2        // sxth  r3, r3
+E2 61        // str   r2, [r4, #28]
+C8 4A        // ldr   r2, [pc, #800]
+A3 80        // strh  r3, [r4, #4]
+15 68        // ldr   r5, [r2, #0]
+00 2D        // cmp   r5, #0
+00 D1        // bne.n c7c <main+0x3c>
+07 35        // adds  r5, #7
+25 62        // str   r5, [r4, #32]
+05 9A        // ldr   r2, [sp, #20]
+00 2A        // cmp   r2, #0
+00 D0        // beq.n c86 <main+0x46>
+EE E0        // b.n   e64 <main+0x224>
+00 2B        // cmp   r3, #0
+01 D1        // bne.n c8e <main+0x4e>
+66 23        // movs  r3, #102
+A3 80        // strh  r3, [r4, #4]
+44 21        // movs  r1, #68
+00 23        // movs  r3, #0
+C1 4E        // ldr   r6, [pc, #772]
+04 AA        // add   r2, sp, #16
+52 18        // adds  r2, r2, r1
+43 39        // subs  r1, #67
+A6 60        // str   r6, [r4, #8]
+13 80        // strh  r3, [r2, #0]
+29 40        // ands  r1, r5
+AB 07        // lsls  r3, r5, #30
+00 D5        // bpl.n ca6 <main+0x66>
+01 31        // adds  r1, #1
+6B 07        // lsls  r3, r5, #29
+01 D5        // bpl.n cae <main+0x6e>
+01 31        // adds  r1, #1
+89 B2        // uxth  r1, r1
+FA 20        // movs  r0, #250
+C0 00        // lsls  r0, r0, #3
+00 F0 0D FA  // bl    10d0 <__udivsi3>
+01 27        // movs  r7, #1
+00 23        // movs  r3, #0
+21 00        // movs  r1, r4
+1A 00        // movs  r2, r3
+BC 46        // mov   ip, r7
+A0 61        // str   r0, [r4, #24]
+67 46        // mov   r7, ip
+9F 40        // lsls  r7, r3
+3D 42        // tst   r5, r7
+05 D0        // beq.n cd6 <main+0x96>
+07 00        // movs  r7, r0
+57 43        // muls  r7, r2
+01 32        // adds  r2, #1
+F7 19        // adds  r7, r6, r7
+CF 60        // str   r7, [r1, #12]
+92 B2        // uxth  r2, r2
+01 33        // adds  r3, #1
+04 31        // adds  r1, #4
+03 2B        // cmp   r3, #3
+F1 D1        // bne.n cc2 <main+0x82>
+23 6A        // ldr   r3, [r4, #32]
+DB 07        // lsls  r3, r3, #31
+06 D5        // bpl.n cf2 <main+0xb2>
+00 23        // movs  r3, #0
+E2 5E        // ldrsh r2, [r4, r3]
+E1 68        // ldr   r1, [r4, #12]
+A0 69        // ldr   r0, [r4, #24]
+FF F7 14 FB  // bl    318 <core_list_init>
+60 62        // str   r0, [r4, #36]
+25 6A        // ldr   r5, [r4, #32]
+AB 07        // lsls  r3, r5, #30
+0A D5        // bpl.n d0e <main+0xce>
+02 23        // movs  r3, #2
+E2 5E        // ldrsh r2, [r4, r3]
+00 21        // movs  r1, #0
+63 5E        // ldrsh r3, [r4, r1]
+12 04        // lsls  r2, r2, #16
+1A 43        // orrs  r2, r3
+21 69        // ldr   r1, [r4, #16]
+A0 69        // ldr   r0, [r4, #24]
+0F AB        // add   r3, sp, #60
+FF F7 6D FB  // bl    3e8 <core_init_matrix>
+6D 07        // lsls  r5, r5, #29
+05 D5        // bpl.n d1e <main+0xde>
+00 23        // movs  r3, #0
+E1 5E        // ldrsh r1, [r4, r3]
+62 69        // ldr   r2, [r4, #20]
+A0 69        // ldr   r0, [r4, #24]
+FF F7 C5 FC  // bl    6a8 <core_init_state>
+E3 69        // ldr   r3, [r4, #28]
+00 2B        // cmp   r3, #0
+17 D1        // bne.n d54 <main+0x114>
+0A 25        // movs  r5, #10
+01 33        // adds  r3, #1
+E3 61        // str   r3, [r4, #28]
+E3 69        // ldr   r3, [r4, #28]
+6B 43        // muls  r3, r5
+E3 61        // str   r3, [r4, #28]
+FF F7 D4 F9  // bl    dc <start_time>
+20 00        // movs  r0, r4
+FF F7 62 FF  // bl    bfe <iterate>
+FF F7 D9 F9  // bl    f0 <stop_time>
+FF F7 E1 F9  // bl    104 <get_time>
+01 1E        // subs  r1, r0, #0
+F1 D0        // beq.n d2a <main+0xea>
+0A 20        // movs  r0, #10
+00 F0 C2 F9  // bl    10d0 <__udivsi3>
+43 1C        // adds  r3, r0, #1
+E0 69        // ldr   r0, [r4, #28]
+58 43        // muls  r0, r3
+E0 61        // str   r0, [r4, #28]
+FF F7 C2 F9  // bl    dc <start_time>
+20 00        // movs  r0, r4
+FF F7 50 FF  // bl    bfe <iterate>
+FF F7 C7 F9  // bl    f0 <stop_time>
+FF F7 CF F9  // bl    104 <get_time>
+00 21        // movs  r1, #0
+02 90        // str   r0, [sp, #8]
+20 88        // ldrh  r0, [r4, #0]
+FF F7 7A FD  // bl    864 <crcu16>
+01 00        // movs  r1, r0
+60 88        // ldrh  r0, [r4, #2]
+FF F7 76 FD  // bl    864 <crcu16>
+01 00        // movs  r1, r0
+A0 88        // ldrh  r0, [r4, #4]
+FF F7 72 FD  // bl    864 <crcu16>
+A3 69        // ldr   r3, [r4, #24]
+01 00        // movs  r1, r0
+03 93        // str   r3, [sp, #12]
+6B 46        // mov   r3, sp
+98 89        // ldrh  r0, [r3, #12]
+FF F7 6B FD  // bl    864 <crcu16>
+83 4B        // ldr   r3, [pc, #524]
+07 00        // movs  r7, r0
+98 42        // cmp   r0, r3
+00 D1        // bne.n d98 <main+0x158>
+D8 E0        // b.n   f4a <main+0x30a>
+00 D9        // bls.n d9c <main+0x15c>
+6E E0        // b.n   e7a <main+0x23a>
+80 4B        // ldr   r3, [pc, #512]
+98 42        // cmp   r0, r3
+00 D1        // bne.n da4 <main+0x164>
+DC E0        // b.n   f5e <main+0x31e>
+7F 4B        // ldr   r3, [pc, #508]
+98 42        // cmp   r0, r3
+00 D1        // bne.n dac <main+0x16c>
+D3 E0        // b.n   f54 <main+0x314>
+01 23        // movs  r3, #1
+5B 42        // negs  r3, r3
+00 93        // str   r3, [sp, #0]
+02 33        // adds  r3, #2
+01 93        // str   r3, [sp, #4]
+03 99        // ldr   r1, [sp, #12]
+7B 48        // ldr   r0, [pc, #492]
+FF F7 AD F9  // bl    118 <ee_printf>
+02 99        // ldr   r1, [sp, #8]
+7A 48        // ldr   r0, [pc, #488]
+FF F7 A9 F9  // bl    118 <ee_printf>
+7A 48        // ldr   r0, [pc, #488]
+02 99        // ldr   r1, [sp, #8]
+FF F7 A5 F9  // bl    118 <ee_printf>
+79 4B        // ldr   r3, [pc, #484]
+0C 9C        // ldr   r4, [sp, #48]
+1E 68        // ldr   r6, [r3, #0]
+02 9B        // ldr   r3, [sp, #8]
+05 AD        // add   r5, sp, #20
+74 43        // muls  r4, r6
+00 2B        // cmp   r3, #0
+00 D0        // beq.n de0 <main+0x1a0>
+C3 E0        // b.n   f68 <main+0x328>
+75 48        // ldr   r0, [pc, #468]
+FF F7 99 F9  // bl    118 <ee_printf>
+01 9B        // ldr   r3, [sp, #4]
+01 33        // adds  r3, #1
+1B B2        // sxth  r3, r3
+01 93        // str   r3, [sp, #4]
+21 00        // movs  r1, r4
+72 48        // ldr   r0, [pc, #456]
+FF F7 91 F9  // bl    118 <ee_printf>
+72 49        // ldr   r1, [pc, #456]
+72 48        // ldr   r0, [pc, #456]
+FF F7 8D F9  // bl    118 <ee_printf>
+72 49        // ldr   r1, [pc, #456]
+72 48        // ldr   r0, [pc, #456]
+FF F7 89 F9  // bl    118 <ee_printf>
+72 49        // ldr   r1, [pc, #456]
+72 48        // ldr   r0, [pc, #456]
+FF F7 85 F9  // bl    118 <ee_printf>
+39 00        // movs  r1, r7
+71 48        // ldr   r0, [pc, #452]
+FF F7 81 F9  // bl    118 <ee_printf>
+2F 6A        // ldr   r7, [r5, #32]
+FB 07        // lsls  r3, r7, #31
+00 D5        // bpl.n e1e <main+0x1de>
+0F E1        // b.n   103e <main+0x3fe>
+BB 07        // lsls  r3, r7, #30
+00 D5        // bpl.n e24 <main+0x1e4>
+1B E1        // b.n   105c <main+0x41c>
+7F 07        // lsls  r7, r7, #29
+00 D5        // bpl.n e2a <main+0x1ea>
+27 E1        // b.n   107a <main+0x43a>
+00 24        // movs  r4, #0
+44 27        // movs  r7, #68
+B4 42        // cmp   r4, r6
+00 D2        // bcs.n e34 <main+0x1f4>
+25 E1        // b.n   1080 <main+0x440>
+01 9B        // ldr   r3, [sp, #4]
+69 48        // ldr   r0, [pc, #420]
+00 2B        // cmp   r3, #0
+03 D0        // beq.n e44 <main+0x204>
+01 9B        // ldr   r3, [sp, #4]
+00 2B        // cmp   r3, #0
+02 DD        // ble.n e48 <main+0x208>
+67 48        // ldr   r0, [pc, #412]
+FF F7 68 F9  // bl    118 <ee_printf>
+00 9B        // ldr   r3, [sp, #0]
+01 33        // adds  r3, #1
+02 D1        // bne.n e54 <main+0x214>
+65 48        // ldr   r0, [pc, #404]
+FF F7 62 F9  // bl    118 <ee_printf>
+46 20        // movs  r0, #70
+04 AB        // add   r3, sp, #16
+C0 18        // adds  r0, r0, r3
+FF F7 93 F9  // bl    184 <portable_fini>
+00 20        // movs  r0, #0
+17 B0        // add   sp, #92
+F0 BD        // pop   {r4, r5, r6, r7, pc}
+01 2A        // cmp   r2, #1
+00 D0        // beq.n e6a <main+0x22a>
+11 E7        // b.n   c8e <main+0x4e>
+04 22        // movs  r2, #4
+A3 5E        // ldrsh r3, [r4, r2]
+00 2B        // cmp   r3, #0
+00 D0        // beq.n e74 <main+0x234>
+0C E7        // b.n   c8e <main+0x4e>
+5C 4B        // ldr   r3, [pc, #368]
+05 93        // str   r3, [sp, #20]
+07 E7        // b.n   c8a <main+0x4a>
+5C 4B        // ldr   r3, [pc, #368]
+98 42        // cmp   r0, r3
+08 D0        // beq.n e92 <main+0x252>
+5B 4B        // ldr   r3, [pc, #364]
+98 42        // cmp   r0, r3
+00 D0        // beq.n e88 <main+0x248>
+91 E7        // b.n   dac <main+0x16c>
+5A 48        // ldr   r0, [pc, #360]
+FF F7 45 F9  // bl    118 <ee_printf>
+03 23        // movs  r3, #3
+03 E0        // b.n   e9a <main+0x25a>
+59 48        // ldr   r0, [pc, #356]
+FF F7 40 F9  // bl    118 <ee_printf>
+00 23        // movs  r3, #0
+00 93        // str   r3, [sp, #0]
+00 23        // movs  r3, #0
+1C 00        // movs  r4, r3
+01 93        // str   r3, [sp, #4]
+44 4B        // ldr   r3, [pc, #272]
+1B 68        // ldr   r3, [r3, #0]
+9C 42        // cmp   r4, r3
+00 D3        // bcc.n eac <main+0x26c>
+84 E7        // b.n   db6 <main+0x176>
+44 22        // movs  r2, #68
+62 43        // muls  r2, r4
+05 AB        // add   r3, sp, #20
+9B 18        // adds  r3, r3, r2
+00 22        // movs  r2, #0
+9D 1C        // adds  r5, r3, #2
+1E 6A        // ldr   r6, [r3, #32]
+EA 87        // strh  r2, [r5, #62]
+01 32        // adds  r2, #1
+16 42        // tst   r6, r2
+0C D0        // beq.n edc <main+0x29c>
+00 99        // ldr   r1, [sp, #0]
+5A 8F        // ldrh  r2, [r3, #58]
+4D 4B        // ldr   r3, [pc, #308]
+49 00        // lsls  r1, r1, #1
+CB 5A        // ldrh  r3, [r1, r3]
+9A 42        // cmp   r2, r3
+05 D0        // beq.n edc <main+0x29c>
+21 00        // movs  r1, r4
+4B 48        // ldr   r0, [pc, #300]
+FF F7 20 F9  // bl    118 <ee_printf>
+01 22        // movs  r2, #1
+EA 87        // strh  r2, [r5, #62]
+B3 07        // lsls  r3, r6, #30
+12 D5        // bpl.n f06 <main+0x2c6>
+44 23        // movs  r3, #68
+63 43        // muls  r3, r4
+00 99        // ldr   r1, [sp, #0]
+05 AD        // add   r5, sp, #20
+ED 18        // adds  r5, r5, r3
+46 4B        // ldr   r3, [pc, #280]
+49 00        // lsls  r1, r1, #1
+AA 8F        // ldrh  r2, [r5, #60]
+CB 5A        // ldrh  r3, [r1, r3]
+9A 42        // cmp   r2, r3
+07 D0        // beq.n f06 <main+0x2c6>
+02 35        // adds  r5, #2
+21 00        // movs  r1, r4
+43 48        // ldr   r0, [pc, #268]
+FF F7 0C F9  // bl    118 <ee_printf>
+EB 8F        // ldrh  r3, [r5, #62]
+01 33        // adds  r3, #1
+EB 87        // strh  r3, [r5, #62]
+76 07        // lsls  r6, r6, #29
+12 D5        // bpl.n f30 <main+0x2f0>
+44 25        // movs  r5, #68
+65 43        // muls  r5, r4
+05 AB        // add   r3, sp, #20
+00 99        // ldr   r1, [sp, #0]
+5D 19        // adds  r5, r3, r5
+3D 4B        // ldr   r3, [pc, #244]
+49 00        // lsls  r1, r1, #1
+EA 8F        // ldrh  r2, [r5, #62]
+CB 5A        // ldrh  r3, [r1, r3]
+9A 42        // cmp   r2, r3
+07 D0        // beq.n f30 <main+0x2f0>
+02 35        // adds  r5, #2
+21 00        // movs  r1, r4
+3A 48        // ldr   r0, [pc, #232]
+FF F7 F7 F8  // bl    118 <ee_printf>
+EB 8F        // ldrh  r3, [r5, #62]
+01 33        // adds  r3, #1
+EB 87        // strh  r3, [r5, #62]
+44 23        // movs  r3, #68
+63 43        // muls  r3, r4
+05 AA        // add   r2, sp, #20
+D6 18        // adds  r6, r2, r3
+02 36        // adds  r6, #2
+01 9A        // ldr   r2, [sp, #4]
+F3 8F        // ldrh  r3, [r6, #62]
+01 34        // adds  r4, #1
+9B 18        // adds  r3, r3, r2
+1B B2        // sxth  r3, r3
+01 93        // str   r3, [sp, #4]
+A4 B2        // uxth  r4, r4
+AB E7        // b.n   ea2 <main+0x262>
+32 48        // ldr   r0, [pc, #200]
+FF F7 E4 F8  // bl    118 <ee_printf>
+01 23        // movs  r3, #1
+A2 E7        // b.n   e9a <main+0x25a>
+30 48        // ldr   r0, [pc, #192]
+FF F7 DF F8  // bl    118 <ee_printf>
+02 23        // movs  r3, #2
+9D E7        // b.n   e9a <main+0x25a>
+2F 48        // ldr   r0, [pc, #188]
+FF F7 DA F8  // bl    118 <ee_printf>
+04 23        // movs  r3, #4
+98 E7        // b.n   e9a <main+0x25a>
+02 99        // ldr   r1, [sp, #8]
+20 00        // movs  r0, r4
+00 F0 B0 F8  // bl    10d0 <__udivsi3>
+2B 4B        // ldr   r3, [pc, #172]
+01 00        // movs  r1, r0
+18 00        // movs  r0, r3
+FF F7 CF F8  // bl    118 <ee_printf>
+02 9B        // ldr   r3, [sp, #8]
+09 2B        // cmp   r3, #9
+00 D8        // bhi.n f82 <main+0x342>
+2E E7        // b.n   de0 <main+0x1a0>
+34 E7        // b.n   dee <main+0x1ae>
+04 08 00 20  // .word 0x20000804
+14 00 00 20  // .word 0x20000014
+00 08 00 20  // .word 0x20000800
+18 00 00 20  // .word 0x20000018
+FC 07 00 20  // .word 0x200007fc
+1C 00 00 20  // .word 0x2000001c
+05 7B 00 00  // .word 0x00007b05
+F2 18 00 00  // .word 0x000018f2
+AF 4E 00 00  // .word 0x00004eaf
+9D 13 00 00  // .word 0x0000139d
+B5 13 00 00  // .word 0x000013b5
+CD 13 00 00  // .word 0x000013cd
+10 00 00 20  // .word 0x20000010
+E4 13 00 00  // .word 0x000013e4
+39 14 00 00  // .word 0x00001439
+51 14 00 00  // .word 0x00001451
+64 14 00 00  // .word 0x00001464
+7B 14 00 00  // .word 0x0000147b
+A6 14 00 00  // .word 0x000014a6
+BD 14 00 00  // .word 0x000014bd
+C4 14 00 00  // .word 0x000014c4
+DB 14 00 00  // .word 0x000014db
+66 15 00 00  // .word 0x00001566
+AF 15 00 00  // .word 0x000015af
+C0 15 00 00  // .word 0x000015c0
+15 34 15 34  // .word 0x34153415
+02 8A 00 00  // .word 0x00008a02
+F5 E9 00 00  // .word 0x0000e9f5
+B4 12 00 00  // .word 0x000012b4
+2A 12 00 00  // .word 0x0000122a
+CA 16 00 00  // .word 0x000016ca
+0D 13 00 00  // .word 0x0000130d
+C0 16 00 00  // .word 0x000016c0
+3C 13 00 00  // .word 0x0000133c
+B6 16 00 00  // .word 0x000016b6
+6D 13 00 00  // .word 0x0000136d
+57 12 00 00  // .word 0x00001257
+83 12 00 00  // .word 0x00001283
+E1 12 00 00  // .word 0x000012e1
+22 14 00 00  // .word 0x00001422
+44 23        // movs  r3, #68
+63 43        // muls  r3, r4
+EB 18        // adds  r3, r5, r3
+21 00        // movs  r1, r4
+5A 8F        // ldrh  r2, [r3, #58]
+1A 48        // ldr   r0, [pc, #104]
+FF F7 72 F8  // bl    118 <ee_printf>
+01 34        // adds  r4, #1
+A4 B2        // uxth  r4, r4
+B4 42        // cmp   r4, r6
+F3 D3        // bcc.n 1024 <main+0x3e4>
+EF E6        // b.n   e1e <main+0x1de>
+00 24        // movs  r4, #0
+FA E7        // b.n   1038 <main+0x3f8>
+44 23        // movs  r3, #68
+63 43        // muls  r3, r4
+EB 18        // adds  r3, r5, r3
+21 00        // movs  r1, r4
+9A 8F        // ldrh  r2, [r3, #60]
+13 48        // ldr   r0, [pc, #76]
+FF F7 63 F8  // bl    118 <ee_printf>
+01 34        // adds  r4, #1
+A4 B2        // uxth  r4, r4
+B4 42        // cmp   r4, r6
+F3 D3        // bcc.n 1042 <main+0x402>
+E3 E6        // b.n   e24 <main+0x1e4>
+00 24        // movs  r4, #0
+FA E7        // b.n   1056 <main+0x416>
+3B 00        // movs  r3, r7
+63 43        // muls  r3, r4
+EB 18        // adds  r3, r5, r3
+21 00        // movs  r1, r4
+DA 8F        // ldrh  r2, [r3, #62]
+0D 48        // ldr   r0, [pc, #52]
+FF F7 54 F8  // bl    118 <ee_printf>
+01 34        // adds  r4, #1
+A4 B2        // uxth  r4, r4
+B4 42        // cmp   r4, r6
+F3 D3        // bcc.n 1060 <main+0x420>
+D7 E6        // b.n   e2a <main+0x1ea>
+00 24        // movs  r4, #0
+44 27        // movs  r7, #68
+F9 E7        // b.n   1074 <main+0x434>
+3B 00        // movs  r3, r7
+63 43        // muls  r3, r4
+EB 18        // adds  r3, r5, r3
+21 00        // movs  r1, r4
+1A 8F        // ldrh  r2, [r3, #56]
+06 48        // ldr   r0, [pc, #24]
+01 34        // adds  r4, #1
+FF F7 43 F8  // bl    118 <ee_printf>
+A4 B2        // uxth  r4, r4
+CB E6        // b.n   e2e <main+0x1ee>
+C0 46        // nop
+F6 14 00 00  // .word 0x000014f6
+12 15 00 00  // .word 0x00001512
+2E 15 00 00  // .word 0x0000152e
+4A 15 00 00  // .word 0x0000154a
+// __gnu_thumb1_case_sqi:
+02 B4        // push  {r1}
+71 46        // mov   r1, lr
+49 08        // lsrs  r1, r1, #1
+49 00        // lsls  r1, r1, #1
+09 56        // ldrsb r1, [r1, r0]
+49 00        // lsls  r1, r1, #1
+8E 44        // add   lr, r1
+02 BC        // pop   {r1}
+70 47        // bx    lr
+C0 46        // nop
+// __gnu_thumb1_case_uqi:
+02 B4        // push  {r1}
+71 46        // mov   r1, lr
+49 08        // lsrs  r1, r1, #1
+49 00        // lsls  r1, r1, #1
+09 5C        // ldrb  r1, [r1, r0]
+49 00        // lsls  r1, r1, #1
+8E 44        // add   lr, r1
+02 BC        // pop   {r1}
+70 47        // bx    lr
+C0 46        // nop
+// __udivsi3:
+00 22        // movs  r2, #0
+43 08        // lsrs  r3, r0, #1
+8B 42        // cmp   r3, r1
+74 D3        // bcc.n 11c2 <__udivsi3+0xf2>
+03 09        // lsrs  r3, r0, #4
+8B 42        // cmp   r3, r1
+5F D3        // bcc.n 119e <__udivsi3+0xce>
+03 0A        // lsrs  r3, r0, #8
+8B 42        // cmp   r3, r1
+44 D3        // bcc.n 116e <__udivsi3+0x9e>
+03 0B        // lsrs  r3, r0, #12
+8B 42        // cmp   r3, r1
+28 D3        // bcc.n 113c <__udivsi3+0x6c>
+03 0C        // lsrs  r3, r0, #16
+8B 42        // cmp   r3, r1
+0D D3        // bcc.n 110c <__udivsi3+0x3c>
+FF 22        // movs  r2, #255
+09 02        // lsls  r1, r1, #8
+12 BA        // rev   r2, r2
+03 0C        // lsrs  r3, r0, #16
+8B 42        // cmp   r3, r1
+02 D3        // bcc.n 1102 <__udivsi3+0x32>
+12 12        // asrs  r2, r2, #8
+09 02        // lsls  r1, r1, #8
+65 D0        // beq.n 11ce <__udivsi3+0xfe>
+03 0B        // lsrs  r3, r0, #12
+8B 42        // cmp   r3, r1
+19 D3        // bcc.n 113c <__udivsi3+0x6c>
+00 E0        // b.n   110c <__udivsi3+0x3c>
+09 0A        // lsrs  r1, r1, #8
+C3 0B        // lsrs  r3, r0, #15
+8B 42        // cmp   r3, r1
+01 D3        // bcc.n 1116 <__udivsi3+0x46>
+CB 03        // lsls  r3, r1, #15
+C0 1A        // subs  r0, r0, r3
+52 41        // adcs  r2, r2
+83 0B        // lsrs  r3, r0, #14
+8B 42        // cmp   r3, r1
+01 D3        // bcc.n 1122 <__udivsi3+0x52>
+8B 03        // lsls  r3, r1, #14
+C0 1A        // subs  r0, r0, r3
+52 41        // adcs  r2, r2
+43 0B        // lsrs  r3, r0, #13
+8B 42        // cmp   r3, r1
+01 D3        // bcc.n 112e <__udivsi3+0x5e>
+4B 03        // lsls  r3, r1, #13
+C0 1A        // subs  r0, r0, r3
+52 41        // adcs  r2, r2
+03 0B        // lsrs  r3, r0, #12
+8B 42        // cmp   r3, r1
+01 D3        // bcc.n 113a <__udivsi3+0x6a>
+0B 03        // lsls  r3, r1, #12
+C0 1A        // subs  r0, r0, r3
+52 41        // adcs  r2, r2
+C3 0A        // lsrs  r3, r0, #11
+8B 42        // cmp   r3, r1
+01 D3        // bcc.n 1146 <__udivsi3+0x76>
+CB 02        // lsls  r3, r1, #11
+C0 1A        // subs  r0, r0, r3
+52 41        // adcs  r2, r2
+83 0A        // lsrs  r3, r0, #10
+8B 42        // cmp   r3, r1
+01 D3        // bcc.n 1152 <__udivsi3+0x82>
+8B 02        // lsls  r3, r1, #10
+C0 1A        // subs  r0, r0, r3
+52 41        // adcs  r2, r2
+43 0A        // lsrs  r3, r0, #9
+8B 42        // cmp   r3, r1
+01 D3        // bcc.n 115e <__udivsi3+0x8e>
+4B 02        // lsls  r3, r1, #9
+C0 1A        // subs  r0, r0, r3
+52 41        // adcs  r2, r2
+03 0A        // lsrs  r3, r0, #8
+8B 42        // cmp   r3, r1
+01 D3        // bcc.n 116a <__udivsi3+0x9a>
+0B 02        // lsls  r3, r1, #8
+C0 1A        // subs  r0, r0, r3
+52 41        // adcs  r2, r2
+CD D2        // bcs.n 110a <__udivsi3+0x3a>
+C3 09        // lsrs  r3, r0, #7
+8B 42        // cmp   r3, r1
+01 D3        // bcc.n 1178 <__udivsi3+0xa8>
+CB 01        // lsls  r3, r1, #7
+C0 1A        // subs  r0, r0, r3
+52 41        // adcs  r2, r2
+83 09        // lsrs  r3, r0, #6
+8B 42        // cmp   r3, r1
+01 D3        // bcc.n 1184 <__udivsi3+0xb4>
+8B 01        // lsls  r3, r1, #6
+C0 1A        // subs  r0, r0, r3
+52 41        // adcs  r2, r2
+43 09        // lsrs  r3, r0, #5
+8B 42        // cmp   r3, r1
+01 D3        // bcc.n 1190 <__udivsi3+0xc0>
+4B 01        // lsls  r3, r1, #5
+C0 1A        // subs  r0, r0, r3
+52 41        // adcs  r2, r2
+03 09        // lsrs  r3, r0, #4
+8B 42        // cmp   r3, r1
+01 D3        // bcc.n 119c <__udivsi3+0xcc>
+0B 01        // lsls  r3, r1, #4
+C0 1A        // subs  r0, r0, r3
+52 41        // adcs  r2, r2
+C3 08        // lsrs  r3, r0, #3
+8B 42        // cmp   r3, r1
+01 D3        // bcc.n 11a8 <__udivsi3+0xd8>
+CB 00        // lsls  r3, r1, #3
+C0 1A        // subs  r0, r0, r3
+52 41        // adcs  r2, r2
+83 08        // lsrs  r3, r0, #2
+8B 42        // cmp   r3, r1
+01 D3        // bcc.n 11b4 <__udivsi3+0xe4>
+8B 00        // lsls  r3, r1, #2
+C0 1A        // subs  r0, r0, r3
+52 41        // adcs  r2, r2
+43 08        // lsrs  r3, r0, #1
+8B 42        // cmp   r3, r1
+01 D3        // bcc.n 11c0 <__udivsi3+0xf0>
+4B 00        // lsls  r3, r1, #1
+C0 1A        // subs  r0, r0, r3
+52 41        // adcs  r2, r2
+41 1A        // subs  r1, r0, r1
+00 D2        // bcs.n 11c8 <__udivsi3+0xf8>
+01 46        // mov   r1, r0
+52 41        // adcs  r2, r2
+10 46        // mov   r0, r2
+70 47        // bx    lr
+FF E7        // b.n   11d0 <__udivsi3+0x100>
+01 B5        // push  {r0, lr}
+00 20        // movs  r0, #0
+00 F0 06 F8  // bl    11e4 <__aeabi_idiv0>
+02 BD        // pop   {r1, pc}
+C0 46        // nop
+// __aeabi_uidivmod:
+00 29        // cmp   r1, #0
+F7 D0        // beq.n 11d0 <__udivsi3+0x100>
+76 E7        // b.n   10d0 <__udivsi3>
+70 47        // bx    lr
+// __aeabi_idiv0:
+70 47        // bx    lr
+C0 46        // nop
+43 6F 72 72  // .word 0x72726f43
+65 63 74 20  // .word 0x20746365
+6F 70 65 72  // .word 0x7265706f
+61 74 69 6F  // .word 0x6f697461
+6E 20 76 61  // .word 0x6176206e
+6C 69 64 61  // .word 0x6164696c
+74 65 64 00  // .word 0x00646574
+45 52 52 4F  // .word 0x4f525245
+52 00 45 72  // .word 0x72450052
+72 6F 72 73  // .word 0x73726f72
+20 64 65 74  // .word 0x74656420
+65 63 74 65  // .word 0x65746365
+64 00 43 61  // .word 0x61430064
+6E 6E 6F 74  // .word 0x746f6e6e
+20 76 61 6C  // .word 0x6c617620
+69 64 61 74  // .word 0x74616469
+65 00 36 6B  // .word 0x6b360065
+20 70 65 72  // .word 0x72657020
+66 6F 72 6D  // .word 0x6d726f66
+61 6E 63 65  // .word 0x65636e61
+20 72 75 6E  // .word 0x6e757220
+20 70 61 72  // .word 0x72617020
+61 6D 65 74  // .word 0x74656d61
+65 72 73 20  // .word 0x20737265
+66 6F 72 20  // .word 0x20726f66
+63 6F 72 65  // .word 0x65726f63
+6D 61 72 6B  // .word 0x6b72616d
+2E 0A 00 36  // .word 0x36000a2e
+6B 20 76 61  // .word 0x6176206b
+6C 69 64 61  // .word 0x6164696c
+74 69 6F 6E  // .word 0x6e6f6974
+20 72 75 6E  // .word 0x6e757220
+20 70 61 72  // .word 0x72617020
+61 6D 65 74  // .word 0x74656d61
+65 72 73 20  // .word 0x20737265
+66 6F 72 20  // .word 0x20726f66
+63 6F 72 65  // .word 0x65726f63
+6D 61 72 6B  // .word 0x6b72616d
+2E 0A 00 50  // .word 0x50000a2e
+72 6F 66 69  // .word 0x69666f72
+6C 65 20 67  // .word 0x6720656c
+65 6E 65 72  // .word 0x72656e65
+61 74 69 6F  // .word 0x6f697461
+6E 20 72 75  // .word 0x7572206e
+6E 20 70 61  // .word 0x6170206e
+72 61 6D 65  // .word 0x656d6172
+74 65 72 73  // .word 0x73726574
+20 66 6F 72  // .word 0x726f6620
+20 63 6F 72  // .word 0x726f6320
+65 6D 61 72  // .word 0x72616d65
+6B 2E 0A 00  // .word 0x000a2e6b
+32 4B 20 70  // .word 0x70204b32
+65 72 66 6F  // .word 0x6f667265
+72 6D 61 6E  // .word 0x6e616d72
+63 65 20 72  // .word 0x72206563
+75 6E 20 70  // .word 0x70206e75
+61 72 61 6D  // .word 0x6d617261
+65 74 65 72  // .word 0x72657465
+73 20 66 6F  // .word 0x6f662073
+72 20 63 6F  // .word 0x6f632072
+72 65 6D 61  // .word 0x616d6572
+72 6B 2E 0A  // .word 0x0a2e6b72
+00 32 4B 20  // .word 0x204b3200
+76 61 6C 69  // .word 0x696c6176
+64 61 74 69  // .word 0x69746164
+6F 6E 20 72  // .word 0x72206e6f
+75 6E 20 70  // .word 0x70206e75
+61 72 61 6D  // .word 0x6d617261
+65 74 65 72  // .word 0x72657465
+73 20 66 6F  // .word 0x6f662073
+72 20 63 6F  // .word 0x6f632072
+72 65 6D 61  // .word 0x616d6572
+72 6B 2E 0A  // .word 0x0a2e6b72
+00 5B 25 75  // .word 0x75255b00
+5D 45 52 52  // .word 0x5252455d
+4F 52 21 20  // .word 0x2021524f
+6C 69 73 74  // .word 0x7473696c
+20 63 72 63  // .word 0x63726320
+20 30 78 25  // .word 0x25783020
+30 34 78 20  // .word 0x20783430
+2D 20 73 68  // .word 0x6873202d
+6F 75 6C 64  // .word 0x646c756f
+20 62 65 20  // .word 0x20656220
+30 78 25 30  // .word 0x30257830
+34 78 0A 00  // .word 0x000a7834
+5B 25 75 5D  // .word 0x5d75255b
+45 52 52 4F  // .word 0x4f525245
+52 21 20 6D  // .word 0x6d202152
+61 74 72 69  // .word 0x69727461
+78 20 63 72  // .word 0x72632078
+63 20 30 78  // .word 0x78302063
+25 30 34 78  // .word 0x78343025
+20 2D 20 73  // .word 0x73202d20
+68 6F 75 6C  // .word 0x6c756f68
+64 20 62 65  // .word 0x65622064
+20 30 78 25  // .word 0x25783020
+30 34 78 0A  // .word 0x0a783430
+00 5B 25 75  // .word 0x75255b00
+5D 45 52 52  // .word 0x5252455d
+4F 52 21 20  // .word 0x2021524f
+73 74 61 74  // .word 0x74617473
+65 20 63 72  // .word 0x72632065
+63 20 30 78  // .word 0x78302063
+25 30 34 78  // .word 0x78343025
+20 2D 20 73  // .word 0x73202d20
+68 6F 75 6C  // .word 0x6c756f68
+64 20 62 65  // .word 0x65622064
+20 30 78 25  // .word 0x25783020
+30 34 78 0A  // .word 0x0a783430
+00 43 6F 72  // .word 0x726f4300
+65 4D 61 72  // .word 0x72614d65
+6B 20 53 69  // .word 0x6953206b
+7A 65 20 20  // .word 0x2020657a
+20 20 3A 20  // .word 0x203a2020
+25 6C 75 0A  // .word 0x0a756c25
+00 54 6F 74  // .word 0x746f5400
+61 6C 20 74  // .word 0x74206c61
+69 63 6B 73  // .word 0x736b6369
+20 20 20 20  // .word 0x20202020
+20 20 3A 20  // .word 0x203a2020
+25 6C 75 0A  // .word 0x0a756c25
+00 54 6F 74  // .word 0x746f5400
+61 6C 20 74  // .word 0x74206c61
+69 6D 65 20  // .word 0x20656d69
+28 73 65 63  // .word 0x63657328
+73 29 3A 20  // .word 0x203a2973
+25 64 0A 00  // .word 0x000a6425
+45 52 52 4F  // .word 0x4f525245
+52 21 20 4D  // .word 0x4d202152
+75 73 74 20  // .word 0x20747375
+65 78 65 63  // .word 0x63657865
+75 74 65 20  // .word 0x20657475
+66 6F 72 20  // .word 0x20726f66
+61 74 20 6C  // .word 0x6c207461
+65 61 73 74  // .word 0x74736165
+20 31 30 20  // .word 0x20303120
+73 65 63 73  // .word 0x73636573
+20 66 6F 72  // .word 0x726f6620
+20 61 20 76  // .word 0x76206120
+61 6C 69 64  // .word 0x64696c61
+20 72 65 73  // .word 0x73657220
+75 6C 74 21  // .word 0x21746c75
+0A 00 49 74  // .word 0x7449000a
+65 72 61 74  // .word 0x74617265
+69 6F 6E 73  // .word 0x736e6f69
+2F 53 65 63  // .word 0x6365532f
+20 20 20 3A  // .word 0x3a202020
+20 25 64 0A  // .word 0x0a642520
+00 49 74 65  // .word 0x65744900
+72 61 74 69  // .word 0x69746172
+6F 6E 73 20  // .word 0x20736e6f
+20 20 20 20  // .word 0x20202020
+20 20 3A 20  // .word 0x203a2020
+25 6C 75 0A  // .word 0x0a756c25
+00 47 43 43  // .word 0x43434700
+31 34 2E 32  // .word 0x322e3431
+2E 31 20 32  // .word 0x3220312e
+30 32 34 31  // .word 0x31343230
+31 31 39 00  // .word 0x00393131
+43 6F 6D 70  // .word 0x706d6f43
+69 6C 65 72  // .word 0x72656c69
+20 76 65 72  // .word 0x72657620
+73 69 6F 6E  // .word 0x6e6f6973
+20 3A 20 25  // .word 0x25203a20
+73 0A 00 2D  // .word 0x2d000a73
+6D 63 70 75  // .word 0x7570636d
+3D 63 6F 72  // .word 0x726f633d
+74 65 78 2D  // .word 0x2d786574
+6D 30 20 2D  // .word 0x2d20306d
+6D 74 68 75  // .word 0x7568746d
+6D 62 20 2D  // .word 0x2d20626d
+4F 73 20 28  // .word 0x2820734f
+6A 75 73 74  // .word 0x7473756a
+20 63 6F 6D  // .word 0x6d6f6320
+70 69 6C 65  // .word 0x656c6970
+29 00 43 6F  // .word 0x6f430029
+6D 70 69 6C  // .word 0x6c69706d
+65 72 20 66  // .word 0x66207265
+6C 61 67 73  // .word 0x7367616c
+20 20 20 3A  // .word 0x3a202020
+20 25 73 0A  // .word 0x0a732520
+00 53 54 41  // .word 0x41545300
+54 49 43 00  // .word 0x00434954
+4D 65 6D 6F  // .word 0x6f6d654d
+72 79 20 6C  // .word 0x6c207972
+6F 63 61 74  // .word 0x7461636f
+69 6F 6E 20  // .word 0x206e6f69
+20 3A 20 25  // .word 0x25203a20
+73 0A 00 73  // .word 0x73000a73
+65 65 64 63  // .word 0x63646565
+72 63 20 20  // .word 0x20206372
+20 20 20 20  // .word 0x20202020
+20 20 20 20  // .word 0x20202020
+3A 20 30 78  // .word 0x7830203a
+25 30 34 78  // .word 0x78343025
+0A 00 5B 25  // .word 0x255b000a
+64 5D 63 72  // .word 0x72635d64
+63 6C 69 73  // .word 0x73696c63
+74 20 20 20  // .word 0x20202074
+20 20 20 20  // .word 0x20202020
+3A 20 30 78  // .word 0x7830203a
+25 30 34 78  // .word 0x78343025
+0A 00 5B 25  // .word 0x255b000a
+64 5D 63 72  // .word 0x72635d64
+63 6D 61 74  // .word 0x74616d63
+72 69 78 20  // .word 0x20786972
+20 20 20 20  // .word 0x20202020
+3A 20 30 78  // .word 0x7830203a
+25 30 34 78  // .word 0x78343025
+0A 00 5B 25  // .word 0x255b000a
+64 5D 63 72  // .word 0x72635d64
+63 73 74 61  // .word 0x61747363
+74 65 20 20  // .word 0x20206574
+20 20 20 20  // .word 0x20202020
+3A 20 30 78  // .word 0x7830203a
+25 30 34 78  // .word 0x78343025
+0A 00 5B 25  // .word 0x255b000a
+64 5D 63 72  // .word 0x72635d64
+63 66 69 6E  // .word 0x6e696663
+61 6C 20 20  // .word 0x20206c61
+20 20 20 20  // .word 0x20202020
+3A 20 30 78  // .word 0x7830203a
+25 30 34 78  // .word 0x78343025
+0A 00 43 6F  // .word 0x6f43000a
+72 72 65 63  // .word 0x63657272
+74 20 6F 70  // .word 0x706f2074
+65 72 61 74  // .word 0x74617265
+69 6F 6E 20  // .word 0x206e6f69
+76 61 6C 69  // .word 0x696c6176
+64 61 74 65  // .word 0x65746164
+64 2E 20 53  // .word 0x53202e64
+65 65 20 52  // .word 0x52206565
+45 41 44 4D  // .word 0x4d444145
+45 2E 6D 64  // .word 0x646d2e45
+20 66 6F 72  // .word 0x726f6620
+20 72 75 6E  // .word 0x6e757220
+20 61 6E 64  // .word 0x646e6120
+20 72 65 70  // .word 0x70657220
+6F 72 74 69  // .word 0x6974726f
+6E 67 20 72  // .word 0x7220676e
+75 6C 65 73  // .word 0x73656c75
+2E 0A 00 45  // .word 0x45000a2e
+72 72 6F 72  // .word 0x726f7272
+73 20 64 65  // .word 0x65642073
+74 65 63 74  // .word 0x74636574
+65 64 0A 00  // .word 0x000a6465
+43 61 6E 6E  // .word 0x6e6e6143
+6F 74 20 76  // .word 0x7620746f
+61 6C 69 64  // .word 0x64696c61
+61 74 65 20  // .word 0x20657461
+6F 70 65 72  // .word 0x7265706f
+61 74 69 6F  // .word 0x6f697461
+6E 20 66 6F  // .word 0x6f66206e
+72 20 74 68  // .word 0x68742072
+65 73 65 20  // .word 0x20657365
+73 65 65 64  // .word 0x64656573
+20 76 61 6C  // .word 0x6c617620
+75 65 73 2C  // .word 0x2c736575
+20 70 6C 65  // .word 0x656c7020
+61 73 65 20  // .word 0x20657361
+63 6F 6D 70  // .word 0x706d6f63
+61 72 65 20  // .word 0x20657261
+77 69 74 68  // .word 0x68746977
+20 72 65 73  // .word 0x73657220
+75 6C 74 73  // .word 0x73746c75
+20 6F 6E 20  // .word 0x206e6f20
+61 20 6B 6E  // .word 0x6e6b2061
+6F 77 6E 20  // .word 0x206e776f
+70 6C 61 74  // .word 0x74616c70
+66 6F 72 6D  // .word 0x6d726f66
+2E 0A 00 53  // .word 0x53000a2e
+74 61 74 69  // .word 0x69746174
+63 00 48 65  // .word 0x65480063
+61 70 00 53  // .word 0x53007061
+74 61 63 6B  // .word 0x6b636174
+00 54 30 2E  // .word 0x2e305400
+33 65 2D 31  // .word 0x312d6533
+46 00 2D 54  // .word 0x542d0046
+2E 54 2B 2B  // .word 0x2b2b542e
+54 71 00 31  // .word 0x31007154
+54 33 2E 34  // .word 0x342e3354
+65 34 7A 00  // .word 0x007a3465
+33 34 2E 30  // .word 0x302e3433
+65 2D 54 5E  // .word 0x5e542d65
+00 35 2E 35  // .word 0x352e3500
+30 30 65 2B  // .word 0x2b653030
+33 00 2D 2E  // .word 0x2e2d0033
+31 32 33 65  // .word 0x65333231
+2D 32 00 2D  // .word 0x2d00322d
+38 37 65 2B  // .word 0x2b653738
+38 33 32 00  // .word 0x00323338
+2B 30 2E 36  // .word 0x362e302b
+65 2D 31 32  // .word 0x32312d65
+00 33 35 2E  // .word 0x2e353300
+35 34 34 30  // .word 0x30343435
+30 00 2E 31  // .word 0x312e0030
+32 33 34 35  // .word 0x35343332
+30 30 00 2D  // .word 0x2d003030
+31 31 30 2E  // .word 0x2e303131
+37 30 30 00  // .word 0x00303037
+2B 30 2E 36  // .word 0x362e302b
+34 34 30 30  // .word 0x30303434
+00 35 30 31  // .word 0x31303500
+32 00 31 32  // .word 0x32310032
+33 34 00 2D  // .word 0x2d003433
+38 37 34 00  // .word 0x00343738
+2B 31 32 32  // .word 0x3232312b
+00 00        // .short 0x0000
+// state_known_crc:
+// matrix_known_crc:
+// list_known_crc:
+// errpat:
+// scipat:
+// floatpat:
+// intpat:
+// The initial values of the initialized globals (.data), which
+// startup.s copies to SRAM:
+47 5E BF 39  // .word 0x39bf5e47
+A4 E5 3A 8E  // .word 0x8e3ae5a4
+84 8D 52 BE  // .word 0xbe528d84
+99 11 08 56  // .word 0x56081199
+D7 1F 47 07  // .word 0x07471fd7
+B0 D4 40 33  // .word 0x3340d4b0
+79 6A 14 E7  // .word 0xe7146a79
+C1 E3 35 16  // .word 0x1635e3c1
+00 00 3E 16  // .word 0x163e0000
+00 00 47 16  // .word 0x16470000
+00 00 50 16  // .word 0x16500000
+00 00 59 16  // .word 0x16590000
+00 00 62 16  // .word 0x16620000
+00 00 6B 16  // .word 0x166b0000
+00 00 74 16  // .word 0x16740000
+00 00 7D 16  // .word 0x167d0000
+00 00 86 16  // .word 0x16860000
+00 00 8F 16  // .word 0x168f0000
+00 00 98 16  // .word 0x16980000
+00 00 A1 16  // .word 0x16a10000
+00 00 A6 16  // .word 0x16a60000
+00 00 AB 16  // .word 0x16ab0000
+00 00 B0 16  // .word 0x16b00000
+00 00 01 00  // .word 0x00010000
+00 00 01 00  // .word 0x00010000
+00 00 66 00  // .word 0x00660000
+00 00        // .word 0x0000

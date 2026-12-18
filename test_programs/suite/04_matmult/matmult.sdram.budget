@@ -1,0 +1,7 @@
+// Cycle budgets on the sdram memory profile: the cycles our baseline core takes
+// to run this program (from the first cycle out of reset through the cycle it
+// halts), with a simple cache and with a good one (and, for a public benchmark,
+// with no cache).
+uncached 537176
+simple 261939
+good 230947
