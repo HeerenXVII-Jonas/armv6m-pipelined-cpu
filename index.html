@@ -1,0 +1,5925 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARMv6-M Five-Stage Pipelined CPU · Interactive Block Diagram</title>
+<style>
+:root {
+  --bg: #f3f4f2; --paper: #ffffff; --fg: #1d2420; --muted: #6b746f; --line: #c9cec9;
+  --block: #ffffff; --edge: #4a5550; --data: #2b5fb3; --ctl: #b36a1d; --hover: #0e8c6a;
+  --hang: #d6322f; --pipe: #fff6dc; --inl: #f7f8f6; --ext: #eef2ee; --band: rgba(120,130,125,.07);
+  --font: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #171a18; --paper: #202521; --fg: #e4e8e4; --muted: #96a09a; --line: #39413c;
+    --block: #232826; --edge: #b8c2bb; --data: #7fa6ea; --ctl: #e0a05a; --hover: #4fd1a8;
+    --pipe: #3a3523; --inl: #2a302c; --ext: #262d29; --band: rgba(160,170,165,.07); --hang: #ff6b66; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --hang: #ff6b66; --bg: #171a18; --paper: #202521; --fg: #e4e8e4; --muted: #96a09a; --line: #39413c;
+  --block: #232826; --edge: #b8c2bb; --data: #7fa6ea; --ctl: #e0a05a; --hover: #4fd1a8;
+  --pipe: #3a3523; --inl: #2a302c; --ext: #262d29; --band: rgba(160,170,165,.07); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 13px/1.4 var(--font); overflow: hidden; }
+#app { display: grid; grid-template-rows: auto 1fr; grid-template-columns: 1fr 340px; height: 100%; }
+#toolbar { grid-column: 1 / 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--paper); }
+#toolbar h1 { font-size: 15px; margin: 0 6px 0 0; font-weight: 600; }
+button { font: inherit; color: var(--fg); background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 3px 9px; cursor: pointer; }
+button:hover { border-color: var(--fg); }
+button:focus-visible { outline: 2px solid var(--hover); outline-offset: 1px; }
+.legend { display: flex; gap: 12px; color: var(--muted); font-size: 11px; align-items: center; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 22px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 4px; }
+.legend .d { border-color: var(--data); } .legend .c { border-color: var(--ctl); }
+.legend b { display: inline-block; width: 14px; height: 10px; border: 1px solid var(--edge); vertical-align: middle; margin-right: 4px; border-radius: 2px; }
+#stage { position: relative; overflow: hidden; touch-action: none; cursor: grab; }
+#stage.dragging { cursor: grabbing; }
+svg { width: 100%; height: 100%; display: block; font-family: var(--font); }
+#tip { position: absolute; pointer-events: none; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; font-size: 12px; max-width: 300px; box-shadow: 0 4px 14px rgba(0,0,0,.14); display: none; z-index: 5; }
+#tip b { font-family: var(--mono); }
+#panel { border-left: 1px solid var(--line); background: var(--paper); overflow: auto; padding: 12px 14px; }
+#panel h2 { font-size: 15px; margin: 0 0 2px; }
+#panel .file { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+#panel h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 12px 0 4px; }
+#panel table { border-collapse: collapse; font-family: var(--mono); font-size: 11px; width: 100%; }
+#panel td { border-bottom: 1px solid var(--line); padding: 2px 4px; vertical-align: top; }
+#panel td.k { color: var(--muted); white-space: nowrap; }
+#panel p { margin: 6px 0; }
+#panel .hint { color: var(--muted); }
+/* diagram */
+.band { fill: var(--band); }
+.bandlbl { fill: var(--muted); font: 600 22px var(--font); letter-spacing: .08em; }
+.blk .body { fill: var(--block); stroke: var(--edge); stroke-width: 1.4; }
+.blk.pipe .body { fill: var(--pipe); }
+.blk.inl .body { fill: var(--inl); stroke-dasharray: 5 3; }
+.blk.ext .body { fill: var(--ext); }
+.blk .body2 { fill: none; stroke: var(--edge); stroke-width: 1; opacity: .6; }
+.blk .cell { fill: var(--inl); stroke: var(--edge); stroke-width: 1; }
+.blk .cell.sp { fill: var(--ctl); fill-opacity: .35; stroke: var(--ctl); }
+.blk .cell.bank { fill: var(--pipe); }
+.blk .frame { fill: none; stroke: var(--ctl); stroke-width: 1.2; stroke-dasharray: 6 3; opacity: .8; }
+.blk .cellt.c { text-anchor: middle; }
+.blk .arr { fill: none; stroke: var(--data); stroke-width: 1.6; }
+.blk .arrc { fill: none; stroke: var(--ctl); stroke-width: 1.4; }
+.blk .cellln { stroke: var(--edge); stroke-width: .6; opacity: .5; }
+.blk .cellt { fill: var(--fg); font: 600 11px var(--font); }
+.blk .cellt.s { font: 10px var(--mono); fill: var(--muted); font-weight: 400; }
+.blk .clk { fill: none; stroke: var(--edge); stroke-width: 1.3; }
+.blk .pl.s { font-size: 10px; }
+.blk .dot.selp { fill: var(--ctl); }
+.blk .ttl { fill: var(--fg); font: 600 14px var(--font); }
+.blk .sub { fill: var(--muted); font: 10px var(--mono); }
+.blk .pl { fill: var(--fg); font: 11px var(--mono); }
+.blk .dot { fill: var(--paper); stroke: var(--edge); stroke-width: 1.2; }
+.blk:hover .body, .blk.sel .body { stroke: var(--hover); stroke-width: 2.6; }
+.blk { cursor: pointer; }
+.wire { fill: none; stroke-width: 1.5; opacity: .55; }
+.wire.d { stroke: var(--data); } .wire.c { stroke: var(--ctl); }
+.wire.virt { stroke-dasharray: 4 3; }
+.wire.thick { stroke-width: 2.6; }
+.hit { fill: none; stroke: transparent; stroke-width: 10; cursor: pointer; }
+.wire.on { opacity: 1; stroke-width: 3; }
+.wire.dim { opacity: .12; }
+.wlbl { font: 11px var(--mono); fill: var(--fg); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; display: none; }
+.wlbl.on { display: block; }
+.blk.dim { opacity: .35; }
+.wire.hang { stroke: var(--hang); opacity: .95; stroke-width: 2.4; }
+.hangdot { fill: var(--paper); stroke: var(--hang); stroke-width: 2.2; }
+.hanglbl { fill: var(--hang); font: 600 10px var(--mono); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+.legend .h { border-color: var(--hang); }
+.legend .hd { display: inline-block; width: 9px; height: 9px; border: 2px solid var(--hang); border-radius: 50%; vertical-align: middle; margin-right: 4px; background: var(--paper); }
+#panel .open { color: var(--hang); }
+.blk .gate { fill: var(--inl); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <h1>ARMv6-M five-stage pipelined CPU / exceptions and interrupts</h1>
+    <button id="zin" title="zoom in (+)">+</button>
+    <button id="zout" title="zoom out (-)">&minus;</button>
+    <button id="fit" title="fit everything (0)">Fit</button>
+    <button id="theme">Theme</button>
+    <div class="legend">
+      <span><i class="d"></i>data bus</span><span><i class="c"></i>control</span>
+      <span><b style="background:var(--pipe)"></b>pipeline register</span>
+      <span><b style="background:var(--block)"></b>module</span><span>trapezoid = mux (select enters at the bottom) &middot; notched = ALU &middot; &gt; = clocked register &middot; circle + = adder &middot; D shape = AND (o = inverted input)</span>
+      <span><b style="background:var(--inl);border-style:dashed"></b>logic inside cpu_core.sv</span>
+      <span><b style="background:var(--ext)"></b>outside cpu_core</span>
+    </div>
+  </div>
+  <div id="stage">
+    <svg id="canvas" role="img" aria-label="ARMv6-M five-stage CPU with exceptions, interrupts and banked stack pointers, AHB-Lite interconnect and APB peripherals"></svg>
+    <div id="tip"></div>
+  </div>
+  <aside id="panel"></aside>
+</div>
+<script>
+const DATA = {
+ "blocks": [
+  {
+   "id": "fetch",
+   "title": "fetch",
+   "file": "rtl/cpu/fetch.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 0,
+   "x": 45,
+   "y": 100,
+   "w": 250,
+   "h": 192,
+   "ins": [
+    "branch redirect",
+    "front_stall",
+    "if_req_ready",
+    "if_rsp",
+    "st2_hold",
+    "ID redirect",
+    "thumb write",
+    "exc_hold"
+   ],
+   "outs": [
+    "IF bundle",
+    "if_req",
+    "boot MSP",
+    "thumb_bit"
+   ],
+   "desc": "After reset it reads vector table word 0 (initial MSP) and word 1 (reset vector), then fetches through a two-word buffer. n_out counts requests whose word has not arrived, n_kill counts old-path words to drop. A redirect from EX or an exception wins over the ID redirect, clears the buffer and sets the PC. Holds on front_stall, st2_hold or exc_hold. Keeps the Thumb bit and flags instr_fault on a bus error or Thumb bit clear. A BL (32-bit) is assembled from two halfwords.",
+   "fields": [
+    [
+     "pc",
+     "32",
+     "PC of the instruction at the head of the buffer"
+    ],
+    [
+     "word_buffer[0..1]",
+     "2 x 32",
+     "fetched words"
+    ],
+    [
+     "count",
+     "2",
+     "words in the buffer (0..2)"
+    ],
+    [
+     "n_out",
+     "2",
+     "requests accepted, word not yet arrived"
+    ],
+    [
+     "n_kill",
+     "2",
+     "stale words still to drop"
+    ],
+    [
+     "booting / boot_sent",
+     "1 + 2",
+     "reset vector load"
+    ],
+    [
+     "thumb",
+     "1",
+     "EPSR.T"
+    ]
+   ]
+  },
+  {
+   "id": "ifid",
+   "title": "IF/ID",
+   "file": "rtl/cpu/if_id_reg.sv",
+   "kind": "pipe",
+   "shape": "reg",
+   "col": 1,
+   "x": 380,
+   "y": 100,
+   "w": 250,
+   "h": 174,
+   "ins": [
+    "IF bundle",
+    "branch_taken",
+    "front_stall",
+    "st2_hold",
+    "branch_taken_ID",
+    "exc_hold",
+    "exc flush"
+   ],
+   "outs": [
+    "instruction_ID",
+    "pc_4_ID",
+    "pc_ID / valid_ID",
+    "fault_ID"
+   ],
+   "desc": "Holds on front_stall, st2_hold or exc_hold. Flushes to a bubble on an EX, multi-transfer, exception or ID redirect, on ex_take and on squash. Carries fault_ID. pc_2_ID is registered but not used by cpu_core.",
+   "fields": [
+    [
+     "pc_ID",
+     "32"
+    ],
+    [
+     "pc_2_ID",
+     "32",
+     "unused in cpu_core"
+    ],
+    [
+     "pc_4_ID",
+     "32"
+    ],
+    [
+     "instruction_ID",
+     "32",
+     "low halfword is the instruction, high halfword the one after (for BL)"
+    ],
+    [
+     "valid_ID",
+     "1"
+    ],
+    [
+     "fault_ID",
+     "1",
+     "fetch bus error or Thumb bit clear"
+    ]
+   ]
+  },
+  {
+   "id": "decode",
+   "title": "decoder",
+   "file": "rtl/cpu/decoder.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 2,
+   "x": 715,
+   "y": 100,
+   "w": 265,
+   "h": 142,
+   "ins": [
+    "instruction_ID"
+   ],
+   "outs": [
+    "dec_decoded"
+   ],
+   "desc": "Purely combinational. Decodes the Thumb instruction into the 117-bit decode_t dec_ID. The halt sentinel 0xDE00 sets dec_ID.halt. It also handles SVC, CPS, MRS, MSR (register) and ISB, which set sys_op (and sysm for MRS/MSR; imm[0] = im for CPS, imm = imm8 for SVC). BKPT, every UDF other than 0xDE00 (T1 and the 32-bit T2), and every undefined encoding (including MRS/MSR with an unsupported SYSm or Rd/Rn = SP/PC) clear valid and set fault; the exception logic in EX requests the HardFault.",
+   "fields": [
+    [
+     "dec_ID (decode_t)",
+     "117"
+    ],
+    [
+     "  valid",
+     "1"
+    ],
+    [
+     "  illegal",
+     "1"
+    ],
+    [
+     "  halt",
+     "1"
+    ],
+    [
+     "  fault",
+     "1",
+     "BKPT, UDF (not 0xDE00) or undefined encoding: HardFault"
+    ],
+    [
+     "  bytes",
+     "3"
+    ],
+    [
+     "  alu (dec_alu_e)",
+     "5"
+    ],
+    [
+     "  ra",
+     "4"
+    ],
+    [
+     "  rb",
+     "4"
+    ],
+    [
+     "  rd",
+     "4"
+    ],
+    [
+     "  use_ra",
+     "1"
+    ],
+    [
+     "  use_rb",
+     "1"
+    ],
+    [
+     "  reg_we",
+     "1"
+    ],
+    [
+     "  b_imm",
+     "1"
+    ],
+    [
+     "  pc_align",
+     "1"
+    ],
+    [
+     "  imm",
+     "32"
+    ],
+    [
+     "  flags_mask (NZCV)",
+     "4"
+    ],
+    [
+     "  mem_read",
+     "1"
+    ],
+    [
+     "  mem_write",
+     "1"
+    ],
+    [
+     "  load_signed",
+     "1"
+    ],
+    [
+     "  mem_size",
+     "2"
+    ],
+    [
+     "  branch (dec_branch_e)",
+     "2"
+    ],
+    [
+     "  cond",
+     "4"
+    ],
+    [
+     "  link",
+     "1"
+    ],
+    [
+     "  multi, multi_is_*, base_reg, reg_list",
+     "23",
+     "PUSH / POP / LDM / STM"
+    ],
+    [
+     "  st2, rt",
+     "5",
+     "two-step register-offset store"
+    ],
+    [
+     "  sys_op (dec_sys_e)",
+     "3",
+     "NONE, SVC, CPS, MRS, MSR, ISB"
+    ],
+    [
+     "  sysm",
+     "8",
+     "special register number for MRS / MSR"
+    ]
+   ]
+  },
+  {
+   "id": "rf",
+   "title": "register_file",
+   "file": "rtl/cpu/register_file.sv",
+   "kind": "mod",
+   "shape": "rf",
+   "col": 1,
+   "x": 380,
+   "y": 360,
+   "w": 250,
+   "h": 462,
+   "ins": [
+    "ra / rb",
+    "apsr_next",
+    "write_data",
+    "rd / reg_we",
+    "apsr_flag_we",
+    "msp_we / psp_we / sp_wdata",
+    "spsel_we / spsel_wdata",
+    "handler_mode_i"
+   ],
+   "outs": [
+    "regfile data",
+    "apsr_flag_current",
+    "msp / psp / spsel"
+   ],
+   "desc": "r0-r12, r14, r15 plus the 4-bit APSR (N Z C V), and the banked stack pointer. r13 is not stored in the array: a read of r13 returns sp_o, which is PSP when CONTROL.SPSEL = 1 in Thread mode and MSP otherwise (SPSEL is ignored while handler_mode_i = 1). A normal write to r13 from WB (ADD SP, PUSH / POP updates) goes to the active bank; MSR, reset load and exception entry / return write a chosen bank through the dedicated msp / psp / spsel ports, which win over a same-cycle WB write. SP bits [1:0] are always 0. MSP resets to 0x2000_0400 and is then loaded from vector table word 0. Two asynchronous read ports with write-through. The APSR is written from EX with apsr_next when flags_we is high.",
+   "fields": [
+    [
+     "registers[0..15]",
+     "16 x 32",
+     "r13 slot unused (see msp / psp)"
+    ],
+    [
+     "valid[0..15]",
+     "16",
+     "unwritten registers read 0"
+    ],
+    [
+     "apsr_registers (NZCV)",
+     "4"
+    ],
+    [
+     "msp",
+     "32",
+     "main stack pointer, resets to 0x2000_0400"
+    ],
+    [
+     "psp",
+     "32",
+     "process stack pointer, resets to 0"
+    ],
+    [
+     "spsel",
+     "1",
+     "CONTROL.SPSEL, resets to 0"
+    ],
+    [
+     "sp_o",
+     "32",
+     "active SP = (spsel & ~handler_mode_i) ? psp : msp"
+    ]
+   ]
+  },
+  {
+   "id": "read",
+   "title": "PC / register read muxes",
+   "file": "rtl/cpu/cpu_core.sv",
+   "kind": "inl",
+   "shape": "box",
+   "col": 2,
+   "x": 715,
+   "y": 355,
+   "w": 265,
+   "h": 124,
+   "ins": [
+    "pc_4_ID",
+    "ra, rb, pc_align",
+    "regfile data"
+   ],
+   "outs": [
+    "read_a_data / read_b_data"
+   ],
+   "desc": "Register 15 reads as PC + 4. On operand A it is rounded down to a word when pc_align is set (ADR, LDR literal). read_a_data = (ra == 15) ? pc_4_ID (aligned) : regfile_a_data; read_b_data = (rb == 15) ? pc_4_ID : regfile_b_data.",
+   "fields": []
+  },
+  {
+   "id": "idex",
+   "title": "ID/EX",
+   "file": "rtl/cpu/id_ex_reg.sv",
+   "kind": "pipe",
+   "shape": "reg",
+   "col": 3,
+   "x": 1065,
+   "y": 100,
+   "w": 334,
+   "h": 214,
+   "ins": [
+    "dec_ID",
+    "read_a / read_b",
+    "pc_ID / valid_ID",
+    "a_EX / b_EX reload",
+    "branch_taken",
+    "id_ex_hold / front_stall",
+    "exc flush / ex_hold"
+   ],
+   "outs": [
+    "id_ex.read_a / read_b",
+    "id_ex.dec",
+    "id_ex.dec.imm",
+    "id_ex.pc / valid / dec",
+    "id_ex.dec.ra, rb, rd, mem_read",
+    "id_ex.dec.rd",
+    "halt_in_ex",
+    "pc_o"
+   ],
+   "desc": "Nothing new enters EX during an exception, a lockup or a squash, or after an EX or multi-transfer redirect. While id_ex_hold or an exception wait (ex_hold) is high, the instruction in EX stays and reloads itself with its forwarded operands, because the producer may leave WB while EX waits. A load-use stall inserts a bubble. pc_o is id_ex.pc when valid, else 0xFFFF_FFFF.",
+   "fields": [
+    [
+     "id_ex (id_ex_t)",
+     "214"
+    ],
+    [
+     "  valid",
+     "1"
+    ],
+    [
+     "  pc",
+     "32"
+    ],
+    [
+     "  dec (decode_t)",
+     "117"
+    ],
+    [
+     "  read_a_data",
+     "32"
+    ],
+    [
+     "  read_b_data",
+     "32"
+    ]
+   ]
+  },
+  {
+   "id": "fwd",
+   "title": "Operand forwarding muxes",
+   "file": "rtl/cpu/cpu_core.sv",
+   "kind": "inl",
+   "shape": "box",
+   "col": 4,
+   "x": 1484,
+   "y": 100,
+   "w": 307,
+   "h": 142,
+   "ins": [
+    "id_ex.read_a / read_b",
+    "fwd_a / fwd_b",
+    "ex_mem.result",
+    "wb_data"
+   ],
+   "outs": [
+    "a_EX / b_EX (ALU)",
+    "a_EX (branch / MSR)",
+    "b_EX (store data)",
+    "a_EX / b_EX (reload)"
+   ],
+   "desc": "Per operand, fwd = 01 takes ex_mem.result (the instruction ahead in MEM), fwd = 10 takes wb_data (the one in WB), otherwise the ID/EX operand. A load only forwards from WB: its data is not available earlier.",
+   "fields": []
+  },
+  {
+   "id": "alu",
+   "title": "alu + operand B select",
+   "file": "rtl/cpu/alu.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 5,
+   "x": 1876,
+   "y": 100,
+   "w": 341,
+   "h": 142,
+   "ins": [
+    "id_ex.dec.imm",
+    "alu_op_i / b_sel",
+    "a_EX / b_EX",
+    "ncvz"
+   ],
+   "outs": [
+    "alu_flags",
+    "alu_result"
+   ],
+   "desc": "op_b = b_sel ? id_ex.dec.imm : b_EX. The ALU computes the result and the new NZCV flags (flags it does not set keep their input value). The operation is dec_to_alu(alu_op_i), a 5-bit alu_op_e.",
+   "fields": []
+  },
+  {
+   "id": "branch",
+   "title": "branch_unit",
+   "file": "rtl/cpu/branch_unit.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 5,
+   "x": 1876,
+   "y": 340,
+   "w": 341,
+   "h": 160,
+   "ins": [
+    "id_ex.pc / valid / dec",
+    "a_EX",
+    "ncvz",
+    "alu_result",
+    "fire_ex"
+   ],
+   "outs": [
+    "link value",
+    "bu_taken / bu_target"
+   ],
+   "desc": "Resolves branches in EX, only when fire_ex allows the instruction to execute and ex_kill is low. Gives bu_taken, the target (bit 0 cleared) and the link value (return address with the Thumb bit set). MOV or ADD with Rd = PC is a branch to the ALU result. The merge with special_regs' sync_o happens in the redirect / Thumb muxes. B and BL already redirected fetch from ID.",
+   "fields": []
+  },
+  {
+   "id": "exctl",
+   "title": "control",
+   "file": "rtl/cpu/control.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 4,
+   "x": 1484,
+   "y": 355,
+   "w": 307,
+   "h": 142,
+   "ins": [
+    "id_ex.dec"
+   ],
+   "outs": [
+    "reg_we_EX",
+    "alu_op_i / b_sel",
+    "set_flags",
+    "mem and wb controls"
+   ],
+   "desc": "Non-branch controls from id_ex.dec: reg_we_EX (suppressed when Rd = 15), b_sel, set_flags (the flag mask), alu_op_i, mem_we_size (01 load, 10 store), size, load_signed, wb_sel.",
+   "fields": []
+  },
+  {
+   "id": "flags",
+   "title": "Masked APSR update",
+   "file": "rtl/cpu/cpu_core.sv",
+   "kind": "inl",
+   "shape": "box",
+   "col": 6,
+   "x": 2302,
+   "y": 355,
+   "w": 327,
+   "h": 124,
+   "ins": [
+    "set_flags",
+    "ncvz",
+    "alu_flags",
+    "flags_we / flags_wdata"
+   ],
+   "outs": [
+    "apsr_next"
+   ],
+   "desc": "apsr_next = sr_flags_we ? sr_flags_wdata : ((ncvz & ~set_flags) | (alu_flags & set_flags)). An MSR to APSR / xPSR (special_regs) overrides the ALU update with a_EX[31:28]. The register file takes it when flags_we is high and ex_kill is low, unless the exception unit is writing xPSR, so the next instruction in EX already sees the flags (no flag stall). The standalone flags_forwarding.sv is in the repository but cpu_core does not instantiate it.",
+   "fields": []
+  },
+  {
+   "id": "exmem",
+   "title": "EX/MEM",
+   "file": "rtl/cpu/ex_mem_reg.sv",
+   "kind": "pipe",
+   "shape": "reg",
+   "col": 6,
+   "x": 2302,
+   "y": 100,
+   "w": 327,
+   "h": 210,
+   "ins": [
+    "mem and wb controls",
+    "id_ex.dec.rd",
+    "b_EX (store data)",
+    "alu_result",
+    "link value",
+    "mrs_data",
+    "ex_mem_hold",
+    "ex_kill"
+   ],
+   "outs": [
+    "ex_mem.wb_ctl (rd, we)",
+    "ex_mem.result",
+    "lsu request",
+    "lsu_req_write / signed",
+    "result + controls",
+    "data_access",
+    "lsu_req_write",
+    "multi command",
+    "systick access"
+   ],
+   "desc": "ex_mem.result is the link value for BL / BLX, the special-register value for MRS, and the ALU result otherwise (an address for loads and stores). Holds on ex_mem_hold. data_access is high when the instruction in MEM is a load or a store. Also carries ex_mem.pc and the multi-transfer command. An instruction replaced by an exception goes on as a bubble.",
+   "fields": [
+    [
+     "ex_mem (ex_mem_t)",
+     "132"
+    ],
+    [
+     "  result",
+     "32"
+    ],
+    [
+     "  store_data",
+     "32"
+    ],
+    [
+     "  mem_ctl",
+     "5",
+     "{mem_we_size[1:0], size[1:0], load_signed}"
+    ],
+    [
+     "  wb_ctl",
+     "7",
+     "{rd[3:0], reg_we, 0, is_load}"
+    ],
+    [
+     "pc",
+     "32",
+     "for precise load/store faults"
+    ],
+    [
+     "multi command",
+     "1+1+1+1+4+16",
+     "PUSH / POP / LDM / STM for the LSU"
+    ]
+   ]
+  },
+  {
+   "id": "lsu",
+   "title": "load_store_unit",
+   "file": "rtl/cpu/load_store_unit.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 7,
+   "x": 2714,
+   "y": 100,
+   "w": 417,
+   "h": 160,
+   "ins": [
+    "lsu_req_addr / wdata / size",
+    "lsu_req_write / signed",
+    "lsu_req_valid",
+    "lsu_rsp_ready",
+    "data_req_ready / data_rsp",
+    "multi request"
+   ],
+   "outs": [
+    "lsu_rsp_rdata",
+    "lsu_req_ready / rsp_valid / busy",
+    "data_req",
+    "busy / bus_busy"
+   ],
+   "desc": "One outstanding single transfer. An unaligned access is never sent to the bus and answers with an error; a bus ERROR also sets rsp_err. Shifts store data into byte lanes and shifts and extends load data, holding it until rsp_ready. Contains the multi_transfer_unit, which owns the data port while it runs. bus_busy = a multi-transfer is running.",
+   "fields": [
+    [
+     "pending",
+     "1"
+    ],
+    [
+     "rsp_valid",
+     "1"
+    ],
+    [
+     "rsp_rdata",
+     "32"
+    ],
+    [
+     "saved_write / saved_signed",
+     "1 + 1"
+    ],
+    [
+     "saved_size",
+     "2"
+    ],
+    [
+     "saved_low (addr[1:0])",
+     "2"
+    ]
+   ]
+  },
+  {
+   "id": "memwb",
+   "title": "MEM/WB",
+   "file": "rtl/cpu/mem_wb_reg.sv",
+   "kind": "pipe",
+   "shape": "reg",
+   "col": 8,
+   "x": 3216,
+   "y": 100,
+   "w": 362,
+   "h": 120,
+   "ins": [
+    "ex_mem.result + controls",
+    "mem_wb_hold / mem_wb_bubble",
+    "mem_squash",
+    "systick rdata"
+   ],
+   "outs": [
+    "mem_wb.result / wb_ctl",
+    "wb_memop"
+   ],
+   "desc": "Holds while WB waits for load data. A bubble enters on mem_wb_bubble or mem_squash. A SysTick access finishes here without the bus: its read data becomes the result. wb_memop is high for a load, and for a store to an unmapped address, which faults late.",
+   "fields": [
+    [
+     "mem_wb (mem_wb_t)",
+     "76"
+    ],
+    [
+     "  result",
+     "32"
+    ],
+    [
+     "  rdata",
+     "32",
+     "always 0, unused"
+    ],
+    [
+     "  mem_ctl",
+     "5"
+    ],
+    [
+     "  wb_ctl",
+     "7"
+    ]
+   ]
+  },
+  {
+   "id": "wb",
+   "title": "Writeback mux + enable",
+   "file": "rtl/cpu/cpu_core.sv",
+   "kind": "inl",
+   "shape": "box",
+   "col": 9,
+   "x": 3663,
+   "y": 100,
+   "w": 314,
+   "h": 124,
+   "ins": [
+    "mem_wb.result / wb_ctl",
+    "lsu_rsp_rdata",
+    "reg_we_en",
+    "lsu_fault"
+   ],
+   "outs": [
+    "rd_wb / reg_we_wb",
+    "wb_data"
+   ],
+   "desc": "wb_data = (mem_wb.wb_ctl[1:0] == 01) ? lsu_rsp_rdata : mem_wb.result. rd_wb = mem_wb.wb_ctl[6:3]; reg_we_wb = reset_n && reg_we_en && mem_wb.wb_ctl[2]. A faulting access, and anything younger in the same cycle, does not write.",
+   "fields": []
+  },
+  {
+   "id": "haz",
+   "title": "hazard_unit",
+   "file": "rtl/cpu/hazard_unit.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 5,
+   "x": 1876,
+   "y": 600,
+   "w": 341,
+   "h": 160,
+   "ins": [
+    "id_ex.dec.ra, rb, rd, mem_read",
+    "dec_ID ra, rb, use",
+    "reg_we_EX",
+    "rd_MEM / we_MEM",
+    "rd_wb / reg_we_wb",
+    "sp_access_ID"
+   ],
+   "outs": [
+    "fwd_a / fwd_b",
+    "stall"
+   ],
+   "desc": "fwd_a / fwd_b choose the operand source for EX: MEM first (01), then WB (10). stall is the load-use stall: a load in EX whose destination the instruction in ID reads. MRS and MSR also stall until an older write to SP has reached WB.",
+   "fields": []
+  },
+  {
+   "id": "pc",
+   "title": "pipeline_control",
+   "file": "rtl/cpu/pipeline_control.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 7,
+   "x": 2714,
+   "y": 600,
+   "w": 417,
+   "h": 250,
+   "ins": [
+    "stall (ld_use_stall)",
+    "data_access (mem_memop)",
+    "wb_memop",
+    "halt_in_ex",
+    "lsu_req_ready / rsp_valid / busy",
+    "mem_squash",
+    "multi stall / wait",
+    "mem_addr / size"
+   ],
+   "outs": [
+    "lsu_req_valid",
+    "pc_rsp_ready",
+    "front_stall",
+    "id_ex_hold",
+    "ex_mem_hold",
+    "mem_wb_hold / bubble",
+    "fire_ex",
+    "flags_we",
+    "reg_we_en",
+    "pipe_halt"
+   ],
+   "desc": "A load in WB without its data freezes everything. A memory op the LSU did not take, or a running multi-transfer, holds EX and earlier. While an access in MEM may still fault (unmapped or unaligned), nothing younger executes. multi_dep_ID stalls ID behind a multi-transfer that writes a register it needs (including MRS behind an SP change). A halt in EX waits for MEM and the LSU, then raises pipe_halt. Its mem_memop input is data_access, gated off for SysTick hits and squashed instructions.",
+   "fields": []
+  },
+  {
+   "id": "rspacc",
+   "title": "Store-response accept",
+   "file": "rtl/cpu/cpu_core.sv",
+   "kind": "inl",
+   "shape": "box",
+   "col": 7,
+   "x": 2714,
+   "y": 920,
+   "w": 417,
+   "h": 142,
+   "ins": [
+    "lsu_req_valid",
+    "lsu_req_ready",
+    "lsu_req_write",
+    "pc_rsp_ready"
+   ],
+   "outs": [
+    "lsu_rsp_ready"
+   ],
+   "desc": "Cycle saver: nothing reads a store's answer, so the core accepts it by itself. lsu_last_is_store is set from lsu_req_write each time a request is accepted (lsu_req_valid && lsu_req_ready). lsu_rsp_ready = pc_rsp_ready || lsu_last_is_store. The LSU stays busy until the store's data phase ends, so the next memory request and the halt still wait.",
+   "fields": [
+    [
+     "lsu_last_is_store",
+     "1",
+     "register, cleared by reset"
+    ]
+   ]
+  },
+  {
+   "id": "mgr",
+   "title": "ahb_manager",
+   "file": "rtl/cpu/ahb_manager.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 8,
+   "x": 3216,
+   "y": 360,
+   "w": 362,
+   "h": 160,
+   "ins": [
+    "if_req",
+    "data_req",
+    "hrdata_i / hready_i"
+   ],
+   "outs": [
+    "if_req_ready",
+    "if_rsp",
+    "data_req_ready",
+    "data_rsp",
+    "AHB-Lite outputs"
+   ],
+   "desc": "The one AHB-Lite manager. A data request wins over a fetch. A request is registered into an address stage, then moves to a data stage, when hready_i is high. A response is a one-cycle pulse, with an error flag on an ERROR response. The transfer behind an ERROR is cancelled and still gets an error response. hburst is SINGLE, hmastlock 0.",
+   "fields": [
+    [
+     "ap_valid / ap_data / ap_write",
+     "1 + 1 + 1"
+    ],
+    [
+     "ap_addr",
+     "32"
+    ],
+    [
+     "ap_size",
+     "2"
+    ],
+    [
+     "ap_wdata",
+     "32"
+    ],
+    [
+     "dp_valid / dp_data",
+     "1 + 1"
+    ],
+    [
+     "dp_wdata",
+     "32"
+    ],
+    [
+     "err1 / dp_cancel",
+     "1 + 1",
+     "ERROR handling and cancelled transfer"
+    ]
+   ]
+  },
+  {
+   "id": "bus",
+   "title": "ahb_interconnect",
+   "file": "rtl/ahb/ahb_interconnect.sv",
+   "kind": "ext",
+   "shape": "box",
+   "col": 10,
+   "x": 4062,
+   "y": 360,
+   "w": 314,
+   "h": 142,
+   "ins": [
+    "AHB-Lite outputs",
+    "mem response",
+    "apb response",
+    "default response"
+   ],
+   "outs": [
+    "hrdata / hready / hresp",
+    "to memory",
+    "to bridge",
+    "hsel_default"
+   ],
+   "desc": "Decodes haddr in the address phase (memory below 0x4000_0000, APB bridge for 0x4000_1xxx and 0x4000_2xxx, anything else the default subordinate) and multiplexes hrdata / hready / hresp from the subordinate whose data phase it is.",
+   "fields": []
+  },
+  {
+   "id": "mem",
+   "title": "ahb_mem",
+   "file": "rtl/ahb/ahb_mem.sv",
+   "kind": "ext",
+   "shape": "box",
+   "col": 11,
+   "x": 4461,
+   "y": 100,
+   "w": 258,
+   "h": 116,
+   "ins": [
+    "AHB transfer"
+   ],
+   "outs": [
+    "mem response"
+   ],
+   "desc": "Code at 0x0000_0000 (read-only) and SRAM at 0x2000_0000, 1 KiB each by default. Never holds hready low. Data is in byte lanes.",
+   "fields": []
+  },
+  {
+   "id": "bridge",
+   "title": "ahb_to_apb",
+   "file": "rtl/ahb/ahb_to_apb.sv",
+   "kind": "ext",
+   "shape": "box",
+   "col": 11,
+   "x": 4461,
+   "y": 360,
+   "w": 258,
+   "h": 124,
+   "ins": [
+    "AHB transfer",
+    "led apb response",
+    "counter apb response"
+   ],
+   "outs": [
+    "apb response",
+    "led apb",
+    "counter apb"
+   ],
+   "desc": "AHB-Lite subordinate that turns each transfer into an APB setup cycle and an access cycle. hreadyout is low for the setup cycle, so each peripheral access holds hready low for one cycle.",
+   "fields": []
+  },
+  {
+   "id": "err",
+   "title": "Default ERROR",
+   "file": "rtl/ahb/ahb_interconnect.sv",
+   "kind": "ext",
+   "shape": "box",
+   "col": 11,
+   "x": 4461,
+   "y": 610,
+   "w": 258,
+   "h": 116,
+   "ins": [
+    "hsel_default"
+   ],
+   "outs": [
+    "default response"
+   ],
+   "desc": "Answers addresses outside the memory and APB windows with a two-cycle ERROR response. The core turns it into a HardFault.",
+   "fields": []
+  },
+  {
+   "id": "led",
+   "title": "led_apb",
+   "file": "rtl/apb/led_apb.sv",
+   "kind": "ext",
+   "shape": "box",
+   "col": 12,
+   "x": 4804,
+   "y": 240,
+   "w": 258,
+   "h": 116,
+   "ins": [
+    "led apb"
+   ],
+   "outs": [
+    "led apb response",
+    "leds"
+   ],
+   "desc": "Register at 0x4000_1000, word access only. Bits [5:0] drive the LEDs and read back. Always ready.",
+   "fields": []
+  },
+  {
+   "id": "counter",
+   "title": "cycle_counter",
+   "file": "rtl/apb/cycle_counter.sv",
+   "kind": "ext",
+   "shape": "box",
+   "col": 12,
+   "x": 4804,
+   "y": 475,
+   "w": 258,
+   "h": 116,
+   "ins": [
+    "counter apb"
+   ],
+   "outs": [
+    "counter apb response",
+    "irq"
+   ],
+   "desc": "COUNT at 0x4000_2000 (read-only) counts every cycle; a write to CLEAR at 0x4000_2004 zeroes it. COMPARE at 0x4000_2008 and STATUS at 0x4000_200C (bit 0 ENABLE, bit 1 MATCH, write 1 to clear) drive irq = ENABLE and MATCH, which is IRQ1. A match wins over a clear in the same cycle.",
+   "fields": [
+    [
+     "count",
+     "32"
+    ],
+    [
+     "compare",
+     "32"
+    ],
+    [
+     "enable / match",
+     "1 + 1"
+    ]
+   ]
+  },
+  {
+   "id": "tl",
+   "title": "top_level outputs",
+   "file": "rtl/top_level.sv",
+   "kind": "ext",
+   "shape": "box",
+   "col": 12,
+   "x": 4804,
+   "y": 720,
+   "w": 258,
+   "h": 124,
+   "ins": [
+    "halt_o",
+    "pc_o",
+    "leds"
+   ],
+   "outs": [
+    "irq0, irq2"
+   ],
+   "desc": "What the testbench watches and drives. halt ends the simulation, pc is the instruction in execute (0xFFFF_FFFF when none), leds are the six LED outputs. irq0 and irq2 are testbench interrupt lines.",
+   "fields": []
+  },
+  {
+   "id": "sregs",
+   "title": "special_regs",
+   "file": "rtl/cpu/special_regs.sv",
+   "kind": "mod",
+   "shape": "sregs",
+   "col": 5,
+   "x": 1876,
+   "y": 830,
+   "w": 341,
+   "h": 270,
+   "ins": [
+    "sys_op / sysm / cps_im",
+    "exec_i",
+    "msr_data_i",
+    "flags_i",
+    "msp / psp / spsel",
+    "ipsr_we / ipsr_wdata"
+   ],
+   "outs": [
+    "mrs_data_o",
+    "msp/psp we, wdata",
+    "spsel we, wdata",
+    "handler_mode_o",
+    "flags we, wdata",
+    "sync_o",
+    "primask / ipsr"
+   ],
+   "desc": "Executes the special-register instructions in EX and owns PRIMASK and IPSR. exec_i = id_ex.valid & reset_n & fire_ex & !ex_kill, so a flushed, held or replaced instruction does nothing. CPS sets PRIMASK = im (CPSID = 1, CPSIE = 0); MSR SYSm 16 writes PRIMASK = a_EX[0]. IPSR is written only by the exception unit (entry / return). handler_mode_o = (IPSR != 0). MRS reads a view chosen by SYSm: 0-3 APSR / IAPSR / EAPSR / XPSR (N Z C V, plus IPSR for 1 and 3; the T bit reads 0), 5-7 IPSR / EPSR / IEPSR, 8 MSP, 9 PSP, 16 PRIMASK, 20 CONTROL = {SPSEL, 0}. MSR is turned into write strobes: SYSm 0-3 flags (a_EX[31:28]), 8 MSP and 9 PSP (a_EX with bits [1:0] cleared), 20 SPSEL (a_EX[1], dropped in Handler mode); writes to IPSR / EPSR are ignored. sync_o pulses for ISB and for an MSR to MSP, PSP or CONTROL, so the instructions behind it are refetched. xpsr_frame_o is unused: cpu_core builds the stacked xPSR itself, with the Thumb bit from fetch.",
+   "fields": [
+    [
+     "primask",
+     "1",
+     "CPSID / CPSIE / MSR 16; resets to 0"
+    ],
+    [
+     "ipsr",
+     "6",
+     "exception number; 0 in Thread mode; resets to 0"
+    ],
+    [
+     "handler_mode_o",
+     "1",
+     "ipsr != 0"
+    ],
+    [
+     "mrs_data_o",
+     "32",
+     "value for MRS, by sysm"
+    ],
+    [
+     "xpsr_frame_o",
+     "32",
+     "{flags, 3'b0, T=1, 18'b0, ipsr}"
+    ],
+    [
+     "sync_o",
+     "1",
+     "ISB, or MSR to SP / CONTROL"
+    ]
+   ]
+  },
+  {
+   "id": "redir",
+   "title": "redirect / Thumb muxes",
+   "file": "rtl/cpu/cpu_core.sv",
+   "kind": "inl",
+   "shape": "box",
+   "col": 6,
+   "x": 2302,
+   "y": 540,
+   "w": 327,
+   "h": 210,
+   "ins": [
+    "bu_taken / bu_target",
+    "sync_redirect",
+    "id_ex.pc",
+    "exc thumb",
+    "exc_redirect",
+    "multi_jump",
+    "multi redirect pc",
+    "id_ex.dec.branch",
+    "a_EX[0]"
+   ],
+   "outs": [
+    "branch redirect",
+    "branch_taken",
+    "thumb write"
+   ],
+   "desc": "branch_taken_EX = bu_taken | sync_redirect (ISB or MSR to MSP / PSP / CONTROL, refetch at pc + 4). The fetch EX port takes exc_redirect_pc first, then a multi-transfer jump (POP {pc}), then the branch target. thumb_we is set by an exception xPSR write, a multi-transfer jump or a register branch.",
+   "fields": []
+  },
+  {
+   "id": "rfmux",
+   "title": "register write muxes",
+   "file": "rtl/cpu/cpu_core.sv",
+   "kind": "inl",
+   "shape": "box",
+   "col": 0,
+   "x": 45,
+   "y": 420,
+   "w": 250,
+   "h": 318,
+   "ins": [
+    "ALU flags",
+    "flags_we",
+    "WB rd / we",
+    "WB data",
+    "MSR sp",
+    "MSR spsel",
+    "dec rb",
+    "boot MSP",
+    "store reg",
+    "multi wr",
+    "exc rf",
+    "exc sp",
+    "exc xpsr",
+    "ex_kill",
+    "multi run"
+   ],
+   "outs": [
+    "flags",
+    "flag we",
+    "rd / we",
+    "wdata",
+    "msp / psp",
+    "spsel",
+    "rb"
+   ],
+   "desc": "Picks who drives the register_file ports. Write: exception unit first, then the multi-transfer writeback, then normal WB. Read port B: the exception unit while it is busy, the multi-transfer store register while one runs, else dec_ID.rb. MSP / PSP / SPSEL writes come from the exception unit, MSR (special_regs) or the reset vector load (MSP only). Flags come from the popped xPSR on a return or entry xPSR write, else apsr_next when flags_we and not ex_kill.",
+   "fields": []
+  },
+  {
+   "id": "idsel",
+   "title": "ID fault / 2-step store",
+   "file": "rtl/cpu/cpu_core.sv",
+   "kind": "inl",
+   "shape": "box",
+   "col": 2,
+   "x": 715,
+   "y": 740,
+   "w": 265,
+   "h": 156,
+   "ins": [
+    "dec_decoded",
+    "fault_ID"
+   ],
+   "outs": [
+    "dec_ID.ra / rb",
+    "ra, rb, pc_align",
+    "dec_ID",
+    "ra, rb, use_ra, use_rb",
+    "sp_access_ID",
+    "st2_hold"
+   ],
+   "desc": "Builds dec_ID from the decoder output. A failed fetch (fault_ID: bus error or Thumb bit clear) replaces the instruction with a fault. A register-offset store takes two steps: step 1 computes Rn + Rm, step 2 reads Rt and stores it; st2_hold keeps fetch and IF/ID for step 1.",
+   "fields": [
+    [
+     "st2_second",
+     "1",
+     "set while step 2 is in ID"
+    ]
+   ]
+  },
+  {
+   "id": "idbr",
+   "title": "id_branch_unit",
+   "file": "rtl/cpu/id_branch_unit.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 2,
+   "x": 715,
+   "y": 540,
+   "w": 265,
+   "h": 138,
+   "ins": [
+    "pc_ID / valid_ID",
+    "dec_ID",
+    "front_stall",
+    "EX redirect",
+    "exc_hold"
+   ],
+   "outs": [
+    "ID redirect"
+   ],
+   "desc": "B and BL redirect fetch from ID: target = pc_ID + 4 + imm. It does not fire while ID is held or when EX, a multi-transfer or an exception redirects in the same cycle.",
+   "fields": []
+  },
+  {
+   "id": "exlogic",
+   "title": "exception accept / kill",
+   "file": "rtl/cpu/cpu_core.sv",
+   "kind": "inl",
+   "shape": "box",
+   "col": 4,
+   "x": 1484,
+   "y": 640,
+   "w": 307,
+   "h": 282,
+   "ins": [
+    "id_ex",
+    "a_EX",
+    "handler_mode",
+    "MEM state",
+    "WB state",
+    "lsu_busy",
+    "lsu_fault / pc",
+    "multi busy",
+    "multi_redirect",
+    "exc status",
+    "num / lockup",
+    "pipe_halt",
+    "ipsr"
+   ],
+   "outs": [
+    "multi_jump",
+    "ex_kill",
+    "exc_hold",
+    "flush",
+    "ex_hold",
+    "mem_squash",
+    "requests",
+    "return commit",
+    "entry / exit",
+    "exc_active",
+    "multi_dep_ID",
+    "multi_running",
+    "halt_o"
+   ],
+   "desc": "Where the core takes exceptions: in EX. SVC, an instruction fault and BX with an EXC_RETURN in Handler mode wait in EX until older memory work has drained, then the exception unit takes over and the instruction is dropped (ex_kill). A return does not wait for an older store still on the bus, only for one that faulted. A load/store fault arrives later: squash drops everything younger and fault_pending holds until the LSU is quiet. POP {pc} loading an EXC_RETURN is remembered in pop_ret. An interrupt replaces a normal instruction in EX at irq_boundary. A bad EXC_RETURN or a frame bus error sets late_fault, which requests a HardFault; a failed entry is undone in the controller. ID/EX flush = exc_busy | ex_take | pop_ret | squash | lockup | EX redirect | multi redirect. IF/ID flush adds exc_redirect and branch_taken_ID. halt_o = pipe_halt | lockup.",
+   "fields": [
+    [
+     "fault_pending / fault_pc",
+     "1 + 32",
+     "late load/store fault"
+    ],
+    [
+     "pop_ret / value / pc",
+     "1 + 32 + 32",
+     "return found by POP"
+    ],
+    [
+     "late_fault / pc",
+     "1 + 32",
+     "bad return or frame error"
+    ],
+    [
+     "last_was_entry / num / pc",
+     "1 + 6 + 32",
+     "undo and fault address"
+    ]
+   ]
+  },
+  {
+   "id": "excctl",
+   "title": "exception_controller",
+   "file": "rtl/cpu/exception_controller.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 5,
+   "x": 1876,
+   "y": 1180,
+   "w": 341,
+   "h": 174,
+   "ins": [
+    "requests",
+    "return commit",
+    "primask",
+    "systick",
+    "irq_i[1]",
+    "irq_i[0], irq_i[2]",
+    "entry_accept"
+   ],
+   "outs": [
+    "num / lockup",
+    "entry request"
+   ],
+   "desc": "Picks which exception to take. Tracks pending and active state, applies PRIMASK, escalates an SVC that cannot run to HardFault, and detects lockup (a fault while HardFault is active). Configurable exceptions share priority 0 and do not preempt each other; ties go to the lowest exception number. An IRQ pends while its line is high and its handler inactive, or on a rising edge. SysTick reaches it one cycle late (registered in cpu_core).",
+   "fields": [
+    [
+     "pending_q",
+     "4",
+     "SysTick, IRQ0-2"
+    ],
+    [
+     "irq_active_q",
+     "4"
+    ],
+    [
+     "hardfault_active_q / svc_active_q",
+     "1 + 1"
+    ],
+    [
+     "lockup_q",
+     "1"
+    ]
+   ]
+  },
+  {
+   "id": "excu",
+   "title": "exception_unit",
+   "file": "rtl/cpu/exception_unit.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 6,
+   "x": 2302,
+   "y": 800,
+   "w": 327,
+   "h": 192,
+   "ins": [
+    "thumb_bit",
+    "ret_addr / exit",
+    "entry_req / num",
+    "rf_rdata",
+    "msp / psp / spsel",
+    "ncvz",
+    "ipsr",
+    "mem ready / rsp"
+   ],
+   "outs": [
+    "rf port",
+    "sp / spsel writes",
+    "xpsr write",
+    "redirect",
+    "status",
+    "mem request"
+   ],
+   "desc": "Entry: reads the vector first (fetch is redirected as soon as it arrives), pushes r0-r3, r12, LR, return PC and xPSR to an 8-byte aligned frame (xPSR bit 9 records the padding), then sets LR = EXC_RETURN, SP and IPSR. Return: accepts only EXC_RETURN F1 / F9 / FD, pops the frame and restores registers, SP, SPSEL and xPSR. After a bus error it sends nothing new, drains the responses and reports frame_err.",
+   "fields": [
+    [
+     "state",
+     "3",
+     "IDLE, VECTOR, PUSH, PUSH_WAIT, POP, POP_WAIT"
+    ],
+    [
+     "frame",
+     "32"
+    ],
+    [
+     "slot / sent / rsp_count",
+     "3 + 4 + 4"
+    ]
+   ]
+  },
+  {
+   "id": "multi",
+   "title": "multi_transfer_unit",
+   "file": "rtl/cpu/multi_transfer_unit.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 7,
+   "x": 2714,
+   "y": 340,
+   "w": 417,
+   "h": 138,
+   "ins": [
+    "mem_squash",
+    "multi command",
+    "store data",
+    "bus response",
+    "load_ready"
+   ],
+   "outs": [
+    "store_reg",
+    "request",
+    "load / done"
+   ],
+   "desc": "Instantiated inside load_store_unit; drawn separately. Sequences PUSH / POP / LDM / STM as word transfers, lowest register at the lowest address. Buffers up to 16 replies when writeback pauses. After a bus error or unaligned base it stops issuing, drains, and finishes with multi_fault and no base writeback.",
+   "fields": [
+    [
+     "state",
+     "2",
+     "IDLE, ISSUE, RESPONSE, FINISH"
+    ],
+    [
+     "replies",
+     "16 x 33"
+    ]
+   ]
+  },
+  {
+   "id": "systick",
+   "title": "systick",
+   "file": "rtl/cpu/systick.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 7,
+   "x": 2714,
+   "y": 1130,
+   "w": 417,
+   "h": 100,
+   "ins": [
+    "sel / write / addr"
+   ],
+   "outs": [
+    "tick_irq",
+    "rdata"
+   ],
+   "desc": "SysTick registers at 0xE000_E010-0xE000_E01F, accessed from MEM without using the bus. tick_irq pulses when the counter reaches 1 with ENABLE and TICKINT set. Misaligned accesses do not select it, so they fault in the LSU.",
+   "fields": [
+    [
+     "enable / tickint / countflag",
+     "1 + 1 + 1"
+    ],
+    [
+     "reload / current",
+     "24 + 24"
+    ]
+   ]
+  },
+  {
+   "id": "memport",
+   "title": "exception_mem_port",
+   "file": "rtl/cpu/exception_mem_port.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 8,
+   "x": 3216,
+   "y": 600,
+   "w": 362,
+   "h": 138,
+   "ins": [
+    "exc_active",
+    "normal req",
+    "bus_busy",
+    "exc req",
+    "mgr ready / rsp"
+   ],
+   "outs": [
+    "normal ready / rsp",
+    "exc ready / rsp",
+    "data_req"
+   ],
+   "desc": "Shares the manager data channel between the LSU and the exception unit. While an exception is active, new LSU requests stop. The exception side takes over once no multi-transfer is running; older transfers still in their data phase answer to the LSU first, because responses come back in order.",
+   "fields": [
+    [
+     "owner",
+     "1"
+    ],
+    [
+     "outstanding / normal_out",
+     "3 + 2"
+    ]
+   ]
+  },
+  {
+   "id": "lsutrack",
+   "title": "load/store fault tracking",
+   "file": "rtl/cpu/cpu_core.sv",
+   "kind": "inl",
+   "shape": "box",
+   "col": 8,
+   "x": 3216,
+   "y": 920,
+   "w": 362,
+   "h": 102,
+   "ins": [
+    "accept / rsp",
+    "multi done / fault",
+    "ex_mem.pc"
+   ],
+   "outs": [
+    "lsu_fault"
+   ],
+   "desc": "Saves the PC of each accepted memory instruction, so a delayed bus error is charged to the right one. lsu_fault = (lsu_rsp_valid and lsu_rsp_err) or (multi_done and multi_fault).",
+   "fields": [
+    [
+     "lsu_fault_pc",
+     "32"
+    ]
+   ]
+  },
+  {
+   "id": "mwb",
+   "title": "writeback (multi)",
+   "file": "rtl/cpu/writeback.sv",
+   "kind": "mod",
+   "shape": "box",
+   "col": 9,
+   "x": 3663,
+   "y": 340,
+   "w": 314,
+   "h": 120,
+   "ins": [
+    "load / done",
+    "start / base reg"
+   ],
+   "outs": [
+    "rf write",
+    "redirect",
+    "busy / done",
+    "load_ready"
+   ],
+   "desc": "Writes the registers a multi-transfer loads, then the new base. A loaded PC is held and redirects fetch when the instruction finishes.",
+   "fields": [
+    [
+     "active_q",
+     "1"
+    ],
+    [
+     "pc_q / pc_thumb_q",
+     "32 + 1"
+    ],
+    [
+     "base_reg_q",
+     "4"
+    ]
+   ]
+  }
+ ],
+ "wires": [
+  {
+   "sb": "fetch",
+   "sp": "IF bundle",
+   "db": "ifid",
+   "dp": "IF bundle",
+   "kind": "d",
+   "sigs": [
+    [
+     "pc_IF",
+     "32"
+    ],
+    [
+     "pc_2_IF",
+     "32"
+    ],
+    [
+     "pc_4_IF",
+     "32"
+    ],
+    [
+     "instruction_IF",
+     "32"
+    ],
+    [
+     "instr_valid_IF",
+     "1"
+    ],
+    [
+     "instr_fault_IF",
+     "1"
+    ]
+   ],
+   "label": "pc_IF, pc_2_IF, pc_4_IF, instruction_IF, instr_valid_IF, instr_fault_IF",
+   "width": "32, 32, 32, 32, 1, 1",
+   "thick": true
+  },
+  {
+   "sb": "redir",
+   "sp": "branch redirect",
+   "db": "fetch",
+   "dp": "branch redirect",
+   "kind": "c",
+   "sigs": [
+    [
+     "branch_taken (fetch EX port)",
+     "1"
+    ],
+    [
+     "branch_target (fetch EX port)",
+     "32"
+    ]
+   ],
+   "label": "branch_taken (fetch EX port), branch_target (fetch EX port)",
+   "width": "1, 32",
+   "thick": true,
+   "lane": "top"
+  },
+  {
+   "sb": "pc",
+   "sp": "front_stall",
+   "db": "fetch",
+   "dp": "front_stall",
+   "kind": "c",
+   "sigs": [
+    [
+     "front_stall",
+     "1"
+    ]
+   ],
+   "label": "front_stall",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "fetch",
+   "sp": "if_req",
+   "db": "mgr",
+   "dp": "if_req",
+   "kind": "d",
+   "sigs": [
+    [
+     "if_req_valid",
+     "1"
+    ],
+    [
+     "if_req_addr",
+     "32"
+    ]
+   ],
+   "label": "if_req_valid, if_req_addr",
+   "width": "1, 32",
+   "thick": true
+  },
+  {
+   "sb": "mgr",
+   "sp": "if_req_ready",
+   "db": "fetch",
+   "dp": "if_req_ready",
+   "kind": "c",
+   "sigs": [
+    [
+     "if_req_ready",
+     "1"
+    ]
+   ],
+   "label": "if_req_ready",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "mgr",
+   "sp": "if_rsp",
+   "db": "fetch",
+   "dp": "if_rsp",
+   "kind": "d",
+   "sigs": [
+    [
+     "if_rsp_valid",
+     "1"
+    ],
+    [
+     "if_rsp_data",
+     "32"
+    ],
+    [
+     "if_rsp_err",
+     "1"
+    ]
+   ],
+   "label": "if_rsp_valid, if_rsp_data, if_rsp_err",
+   "width": "1, 32, 1",
+   "thick": true
+  },
+  {
+   "sb": "ifid",
+   "sp": "instruction_ID",
+   "db": "decode",
+   "dp": "instruction_ID",
+   "kind": "d",
+   "sigs": [
+    [
+     "instruction_ID",
+     "32"
+    ]
+   ],
+   "label": "instruction_ID",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "ifid",
+   "sp": "pc_4_ID",
+   "db": "read",
+   "dp": "pc_4_ID",
+   "kind": "d",
+   "sigs": [
+    [
+     "pc_4_ID",
+     "32"
+    ]
+   ],
+   "label": "pc_4_ID",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "ifid",
+   "sp": "pc_ID / valid_ID",
+   "db": "idex",
+   "dp": "pc_ID / valid_ID",
+   "kind": "d",
+   "sigs": [
+    [
+     "pc_ID",
+     "32"
+    ],
+    [
+     "valid_ID",
+     "1"
+    ]
+   ],
+   "label": "pc_ID, valid_ID",
+   "width": "32, 1",
+   "thick": true
+  },
+  {
+   "sb": "redir",
+   "sp": "branch_taken",
+   "db": "ifid",
+   "dp": "branch_taken",
+   "kind": "c",
+   "sigs": [
+    [
+     "branch_taken",
+     "1"
+    ]
+   ],
+   "label": "branch_taken",
+   "width": "1",
+   "thick": false,
+   "lane": "top"
+  },
+  {
+   "sb": "pc",
+   "sp": "front_stall",
+   "db": "ifid",
+   "dp": "front_stall",
+   "kind": "c",
+   "sigs": [
+    [
+     "front_stall",
+     "1"
+    ]
+   ],
+   "label": "front_stall",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "idsel",
+   "sp": "dec_ID.ra / rb",
+   "db": "rf",
+   "dp": "ra / rb",
+   "kind": "d",
+   "sigs": [
+    [
+     "dec_ID.ra",
+     "4"
+    ]
+   ],
+   "label": "dec_ID.ra",
+   "width": "4",
+   "thick": false
+  },
+  {
+   "sb": "idsel",
+   "sp": "ra, rb, pc_align",
+   "db": "read",
+   "dp": "ra, rb, pc_align",
+   "kind": "d",
+   "sigs": [
+    [
+     "dec_ID.ra",
+     "4"
+    ],
+    [
+     "dec_ID.rb",
+     "4"
+    ],
+    [
+     "dec_ID.pc_align",
+     "1"
+    ]
+   ],
+   "label": "dec_ID.ra, dec_ID.rb, dec_ID.pc_align",
+   "width": "4, 4, 1",
+   "thick": false
+  },
+  {
+   "sb": "idsel",
+   "sp": "dec_ID",
+   "db": "idex",
+   "dp": "dec_ID",
+   "kind": "d",
+   "sigs": [
+    [
+     "dec_ID",
+     "117"
+    ]
+   ],
+   "label": "dec_ID",
+   "width": "117",
+   "thick": true
+  },
+  {
+   "sb": "idsel",
+   "sp": "ra, rb, use_ra, use_rb",
+   "db": "haz",
+   "dp": "dec_ID ra, rb, use",
+   "kind": "d",
+   "sigs": [
+    [
+     "dec_ID.ra",
+     "4"
+    ],
+    [
+     "dec_ID.rb",
+     "4"
+    ],
+    [
+     "dec_ID.use_ra",
+     "1"
+    ],
+    [
+     "dec_ID.use_rb",
+     "1"
+    ]
+   ],
+   "label": "dec_ID.ra, dec_ID.rb, dec_ID.use_ra, dec_ID.use_rb",
+   "width": "4, 4, 1, 1",
+   "thick": false
+  },
+  {
+   "sb": "rf",
+   "sp": "regfile data",
+   "db": "read",
+   "dp": "regfile data",
+   "kind": "d",
+   "sigs": [
+    [
+     "regfile_a_data",
+     "32"
+    ],
+    [
+     "regfile_b_data",
+     "32"
+    ]
+   ],
+   "label": "regfile_a_data, regfile_b_data",
+   "width": "32, 32",
+   "thick": true
+  },
+  {
+   "sb": "read",
+   "sp": "read_a_data / read_b_data",
+   "db": "idex",
+   "dp": "read_a / read_b",
+   "kind": "d",
+   "sigs": [
+    [
+     "read_a_data",
+     "32"
+    ],
+    [
+     "read_b_data",
+     "32"
+    ]
+   ],
+   "label": "read_a_data, read_b_data",
+   "width": "32, 32",
+   "thick": true
+  },
+  {
+   "sb": "idex",
+   "sp": "id_ex.read_a / read_b",
+   "db": "fwd",
+   "dp": "id_ex.read_a / read_b",
+   "kind": "d",
+   "sigs": [
+    [
+     "id_ex.read_a_data",
+     "32"
+    ],
+    [
+     "id_ex.read_b_data",
+     "32"
+    ]
+   ],
+   "label": "id_ex.read_a_data, id_ex.read_b_data",
+   "width": "32, 32",
+   "thick": true
+  },
+  {
+   "sb": "idex",
+   "sp": "id_ex.dec",
+   "db": "exctl",
+   "dp": "id_ex.dec",
+   "kind": "d",
+   "sigs": [
+    [
+     "id_ex.dec",
+     "117"
+    ]
+   ],
+   "label": "id_ex.dec",
+   "width": "117",
+   "thick": true
+  },
+  {
+   "sb": "idex",
+   "sp": "id_ex.dec.imm",
+   "db": "alu",
+   "dp": "id_ex.dec.imm",
+   "kind": "d",
+   "sigs": [
+    [
+     "id_ex.dec.imm",
+     "32"
+    ]
+   ],
+   "label": "id_ex.dec.imm",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "idex",
+   "sp": "id_ex.pc / valid / dec",
+   "db": "branch",
+   "dp": "id_ex.pc / valid / dec",
+   "kind": "d",
+   "sigs": [
+    [
+     "id_ex.pc",
+     "32"
+    ],
+    [
+     "id_ex.valid",
+     "1"
+    ],
+    [
+     "id_ex.dec",
+     "117"
+    ]
+   ],
+   "label": "id_ex.pc, id_ex.valid, id_ex.dec",
+   "width": "32, 1, 117",
+   "thick": true
+  },
+  {
+   "sb": "idex",
+   "sp": "id_ex.dec.ra, rb, rd, mem_read",
+   "db": "haz",
+   "dp": "id_ex.dec.ra, rb, rd, mem_read",
+   "kind": "d",
+   "sigs": [
+    [
+     "id_ex.dec.ra",
+     "4"
+    ],
+    [
+     "id_ex.dec.rb",
+     "4"
+    ],
+    [
+     "id_ex.dec.rd",
+     "4"
+    ],
+    [
+     "id_ex.dec.mem_read",
+     "1"
+    ]
+   ],
+   "label": "id_ex.dec.ra, id_ex.dec.rb, id_ex.dec.rd, id_ex.dec.mem_read",
+   "width": "4, 4, 4, 1",
+   "thick": false
+  },
+  {
+   "sb": "idex",
+   "sp": "id_ex.dec.rd",
+   "db": "exmem",
+   "dp": "id_ex.dec.rd",
+   "kind": "d",
+   "sigs": [
+    [
+     "id_ex.dec.rd",
+     "4"
+    ]
+   ],
+   "label": "id_ex.dec.rd",
+   "width": "4",
+   "thick": false
+  },
+  {
+   "sb": "idex",
+   "sp": "halt_in_ex",
+   "db": "pc",
+   "dp": "halt_in_ex",
+   "kind": "c",
+   "sigs": [
+    [
+     "halt_in_ex",
+     "1"
+    ]
+   ],
+   "label": "halt_in_ex",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "idex",
+   "sp": "pc_o",
+   "db": "tl",
+   "dp": "pc_o",
+   "kind": "d",
+   "sigs": [
+    [
+     "pc_o",
+     "32"
+    ]
+   ],
+   "label": "pc_o",
+   "width": "32",
+   "thick": true,
+   "lane": "top"
+  },
+  {
+   "sb": "pc",
+   "sp": "id_ex_hold",
+   "db": "idex",
+   "dp": "id_ex_hold / front_stall",
+   "kind": "c",
+   "sigs": [
+    [
+     "id_ex_hold",
+     "1"
+    ]
+   ],
+   "label": "id_ex_hold",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "pc",
+   "sp": "front_stall",
+   "db": "idex",
+   "dp": "id_ex_hold / front_stall",
+   "kind": "c",
+   "sigs": [
+    [
+     "front_stall",
+     "1"
+    ]
+   ],
+   "label": "front_stall",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "redir",
+   "sp": "branch_taken",
+   "db": "idex",
+   "dp": "branch_taken",
+   "kind": "c",
+   "sigs": [
+    [
+     "branch_taken",
+     "1"
+    ]
+   ],
+   "label": "branch_taken",
+   "width": "1",
+   "thick": false,
+   "lane": "top"
+  },
+  {
+   "sb": "fwd",
+   "sp": "a_EX / b_EX (reload)",
+   "db": "idex",
+   "dp": "a_EX / b_EX reload",
+   "kind": "d",
+   "sigs": [
+    [
+     "a_EX",
+     "32"
+    ],
+    [
+     "b_EX",
+     "32"
+    ]
+   ],
+   "label": "a_EX, b_EX",
+   "width": "32, 32",
+   "thick": true
+  },
+  {
+   "sb": "exctl",
+   "sp": "reg_we_EX",
+   "db": "haz",
+   "dp": "reg_we_EX",
+   "kind": "c",
+   "sigs": [
+    [
+     "reg_we_EX",
+     "1"
+    ]
+   ],
+   "label": "reg_we_EX",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exctl",
+   "sp": "alu_op_i / b_sel",
+   "db": "alu",
+   "dp": "alu_op_i / b_sel",
+   "kind": "c",
+   "sigs": [
+    [
+     "alu_op_i",
+     "5"
+    ],
+    [
+     "b_sel",
+     "1"
+    ]
+   ],
+   "label": "alu_op_i, b_sel",
+   "width": "5, 1",
+   "thick": false
+  },
+  {
+   "sb": "exctl",
+   "sp": "set_flags",
+   "db": "flags",
+   "dp": "set_flags",
+   "kind": "c",
+   "sigs": [
+    [
+     "set_flags",
+     "4"
+    ]
+   ],
+   "label": "set_flags",
+   "width": "4",
+   "thick": false
+  },
+  {
+   "sb": "exctl",
+   "sp": "mem and wb controls",
+   "db": "exmem",
+   "dp": "mem and wb controls",
+   "kind": "c",
+   "sigs": [
+    [
+     "mem_we_size",
+     "2"
+    ],
+    [
+     "size",
+     "2"
+    ],
+    [
+     "load_signed",
+     "1"
+    ],
+    [
+     "wb_sel",
+     "2"
+    ],
+    [
+     "reg_we_EX",
+     "1"
+    ]
+   ],
+   "label": "mem_we_size, size, load_signed, wb_sel, reg_we_EX",
+   "width": "2, 2, 1, 2, 1",
+   "thick": false
+  },
+  {
+   "sb": "exmem",
+   "sp": "ex_mem.wb_ctl (rd, we)",
+   "db": "haz",
+   "dp": "rd_MEM / we_MEM",
+   "kind": "c",
+   "sigs": [
+    [
+     "ex_mem.wb_ctl[6:3] (rd_MEM)",
+     "4"
+    ],
+    [
+     "ex_mem.wb_ctl[2] (we_MEM)",
+     "1"
+    ]
+   ],
+   "label": "ex_mem.wb_ctl[6:3] (rd_MEM), ex_mem.wb_ctl[2] (we_MEM)",
+   "width": "4, 1",
+   "thick": false
+  },
+  {
+   "sb": "wb",
+   "sp": "rd_wb / reg_we_wb",
+   "db": "haz",
+   "dp": "rd_wb / reg_we_wb",
+   "kind": "c",
+   "sigs": [
+    [
+     "rd_wb",
+     "4"
+    ],
+    [
+     "reg_we_wb",
+     "1"
+    ]
+   ],
+   "label": "rd_wb, reg_we_wb",
+   "width": "4, 1",
+   "thick": false
+  },
+  {
+   "sb": "haz",
+   "sp": "fwd_a / fwd_b",
+   "db": "fwd",
+   "dp": "fwd_a / fwd_b",
+   "kind": "c",
+   "sigs": [
+    [
+     "fwd_a",
+     "2"
+    ],
+    [
+     "fwd_b",
+     "2"
+    ]
+   ],
+   "label": "fwd_a, fwd_b",
+   "width": "2, 2",
+   "thick": false
+  },
+  {
+   "sb": "haz",
+   "sp": "stall",
+   "db": "pc",
+   "dp": "stall (ld_use_stall)",
+   "kind": "c",
+   "sigs": [
+    [
+     "stall",
+     "1"
+    ]
+   ],
+   "label": "stall",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exmem",
+   "sp": "ex_mem.result",
+   "db": "fwd",
+   "dp": "ex_mem.result",
+   "kind": "d",
+   "sigs": [
+    [
+     "ex_mem.result",
+     "32"
+    ]
+   ],
+   "label": "ex_mem.result",
+   "width": "32",
+   "thick": true,
+   "lane": "top"
+  },
+  {
+   "sb": "wb",
+   "sp": "wb_data",
+   "db": "fwd",
+   "dp": "wb_data",
+   "kind": "d",
+   "sigs": [
+    [
+     "wb_data",
+     "32"
+    ]
+   ],
+   "label": "wb_data",
+   "width": "32",
+   "thick": true,
+   "lane": "top"
+  },
+  {
+   "sb": "fwd",
+   "sp": "a_EX / b_EX (ALU)",
+   "db": "alu",
+   "dp": "a_EX / b_EX",
+   "kind": "d",
+   "sigs": [
+    [
+     "a_EX",
+     "32"
+    ],
+    [
+     "b_EX",
+     "32"
+    ]
+   ],
+   "label": "a_EX, b_EX",
+   "width": "32, 32",
+   "thick": true
+  },
+  {
+   "sb": "fwd",
+   "sp": "a_EX (branch / MSR)",
+   "db": "branch",
+   "dp": "a_EX",
+   "kind": "d",
+   "sigs": [
+    [
+     "a_EX",
+     "32"
+    ]
+   ],
+   "label": "a_EX",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "fwd",
+   "sp": "b_EX (store data)",
+   "db": "exmem",
+   "dp": "b_EX (store data)",
+   "kind": "d",
+   "sigs": [
+    [
+     "b_EX",
+     "32"
+    ]
+   ],
+   "label": "b_EX",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "rf",
+   "sp": "apsr_flag_current",
+   "db": "alu",
+   "dp": "ncvz",
+   "kind": "d",
+   "sigs": [
+    [
+     "ncvz",
+     "4"
+    ]
+   ],
+   "label": "ncvz",
+   "width": "4",
+   "thick": false
+  },
+  {
+   "sb": "rf",
+   "sp": "apsr_flag_current",
+   "db": "branch",
+   "dp": "ncvz",
+   "kind": "d",
+   "sigs": [
+    [
+     "ncvz",
+     "4"
+    ]
+   ],
+   "label": "ncvz",
+   "width": "4",
+   "thick": false
+  },
+  {
+   "sb": "rf",
+   "sp": "apsr_flag_current",
+   "db": "flags",
+   "dp": "ncvz",
+   "kind": "d",
+   "sigs": [
+    [
+     "ncvz",
+     "4"
+    ]
+   ],
+   "label": "ncvz",
+   "width": "4",
+   "thick": false
+  },
+  {
+   "sb": "alu",
+   "sp": "alu_flags",
+   "db": "flags",
+   "dp": "alu_flags",
+   "kind": "d",
+   "sigs": [
+    [
+     "alu_flags",
+     "4"
+    ]
+   ],
+   "label": "alu_flags",
+   "width": "4",
+   "thick": false
+  },
+  {
+   "sb": "flags",
+   "sp": "apsr_next",
+   "db": "rfmux",
+   "dp": "ALU flags",
+   "kind": "d",
+   "sigs": [
+    [
+     "apsr_next",
+     "4"
+    ]
+   ],
+   "label": "apsr_next",
+   "width": "4",
+   "thick": false
+  },
+  {
+   "sb": "pc",
+   "sp": "flags_we",
+   "db": "rfmux",
+   "dp": "flags_we",
+   "kind": "c",
+   "sigs": [
+    [
+     "flags_we",
+     "1"
+    ]
+   ],
+   "label": "flags_we",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "alu",
+   "sp": "alu_result",
+   "db": "branch",
+   "dp": "alu_result",
+   "kind": "d",
+   "sigs": [
+    [
+     "alu_result",
+     "32"
+    ]
+   ],
+   "label": "alu_result",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "alu",
+   "sp": "alu_result",
+   "db": "exmem",
+   "dp": "alu_result",
+   "kind": "d",
+   "sigs": [
+    [
+     "alu_result",
+     "32"
+    ]
+   ],
+   "label": "alu_result",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "branch",
+   "sp": "link value",
+   "db": "exmem",
+   "dp": "link value",
+   "kind": "d",
+   "sigs": [
+    [
+     "branch_link_value",
+     "32"
+    ]
+   ],
+   "label": "branch_link_value",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "pc",
+   "sp": "fire_ex",
+   "db": "branch",
+   "dp": "fire_ex",
+   "kind": "c",
+   "sigs": [
+    [
+     "fire_ex",
+     "1"
+    ]
+   ],
+   "label": "fire_ex",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exmem",
+   "sp": "lsu request",
+   "db": "lsu",
+   "dp": "lsu_req_addr / wdata / size",
+   "kind": "d",
+   "sigs": [
+    [
+     "lsu_req_addr",
+     "32"
+    ],
+    [
+     "lsu_req_wdata",
+     "32"
+    ],
+    [
+     "lsu_req_size",
+     "2"
+    ]
+   ],
+   "label": "lsu_req_addr, lsu_req_wdata, lsu_req_size",
+   "width": "32, 32, 2",
+   "thick": true
+  },
+  {
+   "sb": "exmem",
+   "sp": "lsu_req_write / signed",
+   "db": "lsu",
+   "dp": "lsu_req_write / signed",
+   "kind": "c",
+   "sigs": [
+    [
+     "lsu_req_write",
+     "1"
+    ],
+    [
+     "lsu_req_signed",
+     "1"
+    ]
+   ],
+   "label": "lsu_req_write, lsu_req_signed",
+   "width": "1, 1",
+   "thick": false
+  },
+  {
+   "sb": "exmem",
+   "sp": "lsu_req_write",
+   "db": "rspacc",
+   "dp": "lsu_req_write",
+   "kind": "c",
+   "sigs": [
+    [
+     "lsu_req_write",
+     "1"
+    ]
+   ],
+   "label": "lsu_req_write",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exmem",
+   "sp": "result + controls",
+   "db": "memwb",
+   "dp": "ex_mem.result + controls",
+   "kind": "d",
+   "sigs": [
+    [
+     "ex_mem.result",
+     "32"
+    ],
+    [
+     "ex_mem.mem_ctl",
+     "5"
+    ],
+    [
+     "ex_mem.wb_ctl",
+     "7"
+    ]
+   ],
+   "label": "ex_mem.result, ex_mem.mem_ctl, ex_mem.wb_ctl",
+   "width": "32, 5, 7",
+   "thick": true
+  },
+  {
+   "sb": "exmem",
+   "sp": "data_access",
+   "db": "pc",
+   "dp": "data_access (mem_memop)",
+   "kind": "c",
+   "sigs": [
+    [
+     "data_access",
+     "1"
+    ]
+   ],
+   "label": "data_access",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "pc",
+   "sp": "ex_mem_hold",
+   "db": "exmem",
+   "dp": "ex_mem_hold",
+   "kind": "c",
+   "sigs": [
+    [
+     "ex_mem_hold",
+     "1"
+    ]
+   ],
+   "label": "ex_mem_hold",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "pc",
+   "sp": "lsu_req_valid",
+   "db": "lsu",
+   "dp": "lsu_req_valid",
+   "kind": "c",
+   "sigs": [
+    [
+     "lsu_req_valid",
+     "1"
+    ]
+   ],
+   "label": "lsu_req_valid",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "pc",
+   "sp": "lsu_req_valid",
+   "db": "rspacc",
+   "dp": "lsu_req_valid",
+   "kind": "c",
+   "sigs": [
+    [
+     "lsu_req_valid",
+     "1"
+    ]
+   ],
+   "label": "lsu_req_valid",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "pc",
+   "sp": "pc_rsp_ready",
+   "db": "rspacc",
+   "dp": "pc_rsp_ready",
+   "kind": "c",
+   "sigs": [
+    [
+     "pc_rsp_ready",
+     "1"
+    ]
+   ],
+   "label": "pc_rsp_ready",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "rspacc",
+   "sp": "lsu_rsp_ready",
+   "db": "lsu",
+   "dp": "lsu_rsp_ready",
+   "kind": "c",
+   "sigs": [
+    [
+     "lsu_rsp_ready",
+     "1"
+    ]
+   ],
+   "label": "lsu_rsp_ready",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "lsu",
+   "sp": "lsu_req_ready / rsp_valid / busy",
+   "db": "pc",
+   "dp": "lsu_req_ready / rsp_valid / busy",
+   "kind": "c",
+   "sigs": [
+    [
+     "lsu_req_ready",
+     "1"
+    ],
+    [
+     "lsu_rsp_valid",
+     "1"
+    ],
+    [
+     "lsu_busy",
+     "1"
+    ]
+   ],
+   "label": "lsu_req_ready, lsu_rsp_valid, lsu_busy",
+   "width": "1, 1, 1",
+   "thick": false
+  },
+  {
+   "sb": "lsu",
+   "sp": "lsu_req_ready / rsp_valid / busy",
+   "db": "rspacc",
+   "dp": "lsu_req_ready",
+   "kind": "c",
+   "sigs": [
+    [
+     "lsu_req_ready",
+     "1"
+    ]
+   ],
+   "label": "lsu_req_ready",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "lsu",
+   "sp": "lsu_rsp_rdata",
+   "db": "wb",
+   "dp": "lsu_rsp_rdata",
+   "kind": "d",
+   "sigs": [
+    [
+     "lsu_rsp_rdata",
+     "32"
+    ]
+   ],
+   "label": "lsu_rsp_rdata",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "memwb",
+   "sp": "mem_wb.result / wb_ctl",
+   "db": "wb",
+   "dp": "mem_wb.result / wb_ctl",
+   "kind": "d",
+   "sigs": [
+    [
+     "mem_wb.result",
+     "32"
+    ],
+    [
+     "mem_wb.wb_ctl",
+     "7"
+    ]
+   ],
+   "label": "mem_wb.result, mem_wb.wb_ctl",
+   "width": "32, 7",
+   "thick": true
+  },
+  {
+   "sb": "memwb",
+   "sp": "wb_memop",
+   "db": "pc",
+   "dp": "wb_memop",
+   "kind": "c",
+   "sigs": [
+    [
+     "wb_memop",
+     "1"
+    ]
+   ],
+   "label": "wb_memop",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "pc",
+   "sp": "mem_wb_hold / bubble",
+   "db": "memwb",
+   "dp": "mem_wb_hold / mem_wb_bubble",
+   "kind": "c",
+   "sigs": [
+    [
+     "mem_wb_hold",
+     "1"
+    ],
+    [
+     "mem_wb_bubble",
+     "1"
+    ]
+   ],
+   "label": "mem_wb_hold, mem_wb_bubble",
+   "width": "1, 1",
+   "thick": false
+  },
+  {
+   "sb": "pc",
+   "sp": "reg_we_en",
+   "db": "wb",
+   "dp": "reg_we_en",
+   "kind": "c",
+   "sigs": [
+    [
+     "reg_we_en",
+     "1"
+    ]
+   ],
+   "label": "reg_we_en",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "wb",
+   "sp": "wb_data",
+   "db": "rfmux",
+   "dp": "WB data",
+   "kind": "d",
+   "sigs": [
+    [
+     "wb_data",
+     "32"
+    ]
+   ],
+   "label": "wb_data",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "wb",
+   "sp": "rd_wb / reg_we_wb",
+   "db": "rfmux",
+   "dp": "WB rd / we",
+   "kind": "c",
+   "sigs": [
+    [
+     "rd_wb",
+     "4"
+    ],
+    [
+     "reg_we_wb",
+     "1"
+    ]
+   ],
+   "label": "rd_wb, reg_we_wb",
+   "width": "4, 1",
+   "thick": false
+  },
+  {
+   "sb": "mgr",
+   "sp": "AHB-Lite outputs",
+   "db": "bus",
+   "dp": "AHB-Lite outputs",
+   "kind": "d",
+   "sigs": [
+    [
+     "haddr_o",
+     "32"
+    ],
+    [
+     "htrans_o",
+     "2"
+    ],
+    [
+     "hwrite_o",
+     "1"
+    ],
+    [
+     "hsize_o",
+     "3"
+    ],
+    [
+     "hburst_o",
+     "3"
+    ],
+    [
+     "hprot_o",
+     "4"
+    ],
+    [
+     "hmastlock_o",
+     "1"
+    ],
+    [
+     "hwdata_o",
+     "32"
+    ]
+   ],
+   "label": "haddr_o, htrans_o, hwrite_o, hsize_o, hburst_o, hprot_o, hmastlock_o, hwdata_o",
+   "width": "32, 2, 1, 3, 3, 4, 1, 32",
+   "thick": true
+  },
+  {
+   "sb": "bus",
+   "sp": "hrdata / hready / hresp",
+   "db": "mgr",
+   "dp": "hrdata_i / hready_i",
+   "kind": "d",
+   "sigs": [
+    [
+     "hrdata_i",
+     "32"
+    ],
+    [
+     "hready_i",
+     "1"
+    ],
+    [
+     "hresp_i",
+     "1"
+    ]
+   ],
+   "label": "hrdata_i, hready_i, hresp_i",
+   "width": "32, 1, 1",
+   "thick": true
+  },
+  {
+   "sb": "bus",
+   "sp": "to memory",
+   "db": "mem",
+   "dp": "AHB transfer",
+   "kind": "d",
+   "sigs": [
+    [
+     "hsel_mem",
+     "1"
+    ],
+    [
+     "haddr",
+     "32"
+    ],
+    [
+     "htrans",
+     "2"
+    ],
+    [
+     "hwrite",
+     "1"
+    ],
+    [
+     "hsize",
+     "3"
+    ],
+    [
+     "hwdata",
+     "32"
+    ],
+    [
+     "hready",
+     "1"
+    ]
+   ],
+   "label": "hsel_mem, haddr, htrans, hwrite, hsize, hwdata, hready",
+   "width": "1, 32, 2, 1, 3, 32, 1",
+   "thick": true
+  },
+  {
+   "sb": "mem",
+   "sp": "mem response",
+   "db": "bus",
+   "dp": "mem response",
+   "kind": "d",
+   "sigs": [
+    [
+     "hreadyout_mem",
+     "1"
+    ],
+    [
+     "hresp_mem",
+     "1"
+    ],
+    [
+     "hrdata_mem",
+     "32"
+    ]
+   ],
+   "label": "hreadyout_mem, hresp_mem, hrdata_mem",
+   "width": "1, 1, 32",
+   "thick": true
+  },
+  {
+   "sb": "bus",
+   "sp": "to bridge",
+   "db": "bridge",
+   "dp": "AHB transfer",
+   "kind": "d",
+   "sigs": [
+    [
+     "hsel_apb",
+     "1"
+    ],
+    [
+     "haddr",
+     "32"
+    ],
+    [
+     "htrans",
+     "2"
+    ],
+    [
+     "hwrite",
+     "1"
+    ],
+    [
+     "hwdata",
+     "32"
+    ],
+    [
+     "hready",
+     "1"
+    ]
+   ],
+   "label": "hsel_apb, haddr, htrans, hwrite, hwdata, hready",
+   "width": "1, 32, 2, 1, 32, 1",
+   "thick": true
+  },
+  {
+   "sb": "bridge",
+   "sp": "apb response",
+   "db": "bus",
+   "dp": "apb response",
+   "kind": "d",
+   "sigs": [
+    [
+     "hreadyout_apb",
+     "1"
+    ],
+    [
+     "hresp_apb",
+     "1"
+    ],
+    [
+     "hrdata_apb",
+     "32"
+    ]
+   ],
+   "label": "hreadyout_apb, hresp_apb, hrdata_apb",
+   "width": "1, 1, 32",
+   "thick": true
+  },
+  {
+   "sb": "bus",
+   "sp": "hsel_default",
+   "db": "err",
+   "dp": "hsel_default",
+   "kind": "c",
+   "sigs": [
+    [
+     "hsel_default",
+     "1"
+    ]
+   ],
+   "label": "hsel_default",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "err",
+   "sp": "default response",
+   "db": "bus",
+   "dp": "default response",
+   "kind": "c",
+   "sigs": [
+    [
+     "default_hreadyout",
+     "1"
+    ],
+    [
+     "default_hresp",
+     "1"
+    ]
+   ],
+   "label": "default_hreadyout, default_hresp",
+   "width": "1, 1",
+   "thick": false
+  },
+  {
+   "sb": "bridge",
+   "sp": "led apb",
+   "db": "led",
+   "dp": "led apb",
+   "kind": "d",
+   "sigs": [
+    [
+     "psel_led",
+     "1"
+    ],
+    [
+     "penable",
+     "1"
+    ],
+    [
+     "pwrite",
+     "1"
+    ],
+    [
+     "pwdata",
+     "32"
+    ]
+   ],
+   "label": "psel_led, penable, pwrite, pwdata",
+   "width": "1, 1, 1, 32",
+   "thick": true
+  },
+  {
+   "sb": "bridge",
+   "sp": "counter apb",
+   "db": "counter",
+   "dp": "counter apb",
+   "kind": "d",
+   "sigs": [
+    [
+     "psel_counter",
+     "1"
+    ],
+    [
+     "penable",
+     "1"
+    ],
+    [
+     "pwrite",
+     "1"
+    ],
+    [
+     "paddr",
+     "12"
+    ],
+    [
+     "pwdata",
+     "32"
+    ]
+   ],
+   "label": "psel_counter, penable, pwrite, paddr, pwdata",
+   "width": "1, 1, 1, 12, 32",
+   "thick": true
+  },
+  {
+   "sb": "led",
+   "sp": "led apb response",
+   "db": "bridge",
+   "dp": "led apb response",
+   "kind": "d",
+   "sigs": [
+    [
+     "prdata_led",
+     "32"
+    ],
+    [
+     "pready_led",
+     "1"
+    ]
+   ],
+   "label": "prdata_led, pready_led",
+   "width": "32, 1",
+   "thick": true
+  },
+  {
+   "sb": "counter",
+   "sp": "counter apb response",
+   "db": "bridge",
+   "dp": "counter apb response",
+   "kind": "d",
+   "sigs": [
+    [
+     "prdata_counter",
+     "32"
+    ],
+    [
+     "pready_counter",
+     "1"
+    ]
+   ],
+   "label": "prdata_counter, pready_counter",
+   "width": "32, 1",
+   "thick": true
+  },
+  {
+   "sb": "led",
+   "sp": "leds",
+   "db": "tl",
+   "dp": "leds",
+   "kind": "d",
+   "sigs": [
+    [
+     "leds",
+     "6"
+    ]
+   ],
+   "label": "leds",
+   "width": "6",
+   "thick": false
+  },
+  {
+   "sb": "idex",
+   "sp": "id_ex.dec",
+   "db": "sregs",
+   "dp": "sys_op / sysm / cps_im",
+   "kind": "d",
+   "sigs": [
+    [
+     "id_ex.dec.sys_op",
+     "3"
+    ],
+    [
+     "id_ex.dec.sysm",
+     "8"
+    ],
+    [
+     "id_ex.dec.imm[0] (cps_im)",
+     "1"
+    ]
+   ],
+   "label": "id_ex.dec.sys_op, id_ex.dec.sysm, id_ex.dec.imm[0] (cps_im)",
+   "width": "3, 8, 1",
+   "thick": false
+  },
+  {
+   "sb": "idex",
+   "sp": "id_ex.pc / valid / dec",
+   "db": "sregs",
+   "dp": "exec_i",
+   "kind": "c",
+   "sigs": [
+    [
+     "id_ex.valid",
+     "1"
+    ]
+   ],
+   "label": "id_ex.valid",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "pc",
+   "sp": "fire_ex",
+   "db": "sregs",
+   "dp": "exec_i",
+   "kind": "c",
+   "sigs": [
+    [
+     "fire_ex",
+     "1"
+    ]
+   ],
+   "label": "fire_ex",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "fwd",
+   "sp": "a_EX (branch / MSR)",
+   "db": "sregs",
+   "dp": "msr_data_i",
+   "kind": "d",
+   "sigs": [
+    [
+     "a_EX",
+     "32"
+    ]
+   ],
+   "label": "a_EX",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "rf",
+   "sp": "apsr_flag_current",
+   "db": "sregs",
+   "dp": "flags_i",
+   "kind": "d",
+   "sigs": [
+    [
+     "ncvz",
+     "4"
+    ]
+   ],
+   "label": "ncvz",
+   "width": "4",
+   "thick": false
+  },
+  {
+   "sb": "rf",
+   "sp": "msp / psp / spsel",
+   "db": "sregs",
+   "dp": "msp / psp / spsel",
+   "kind": "d",
+   "sigs": [
+    [
+     "msp",
+     "32"
+    ],
+    [
+     "psp",
+     "32"
+    ],
+    [
+     "spsel",
+     "1"
+    ]
+   ],
+   "label": "msp, psp, spsel",
+   "width": "32, 32, 1",
+   "thick": true
+  },
+  {
+   "sb": "sregs",
+   "sp": "mrs_data_o",
+   "db": "exmem",
+   "dp": "mrs_data",
+   "kind": "d",
+   "sigs": [
+    [
+     "mrs_data",
+     "32"
+    ]
+   ],
+   "label": "mrs_data",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "sregs",
+   "sp": "msp/psp we, wdata",
+   "db": "rfmux",
+   "dp": "MSR sp",
+   "kind": "d",
+   "sigs": [
+    [
+     "sr_msp_we",
+     "1"
+    ],
+    [
+     "sr_psp_we",
+     "1"
+    ],
+    [
+     "sr_sp_wdata",
+     "32"
+    ]
+   ],
+   "label": "sr_msp_we, sr_psp_we, sr_sp_wdata",
+   "width": "1, 1, 32",
+   "thick": true
+  },
+  {
+   "sb": "sregs",
+   "sp": "spsel we, wdata",
+   "db": "rfmux",
+   "dp": "MSR spsel",
+   "kind": "c",
+   "sigs": [
+    [
+     "sr_spsel_we",
+     "1"
+    ],
+    [
+     "sr_spsel_wdata",
+     "1"
+    ]
+   ],
+   "label": "sr_spsel_we, sr_spsel_wdata",
+   "width": "1, 1",
+   "thick": false
+  },
+  {
+   "sb": "sregs",
+   "sp": "handler_mode_o",
+   "db": "rf",
+   "dp": "handler_mode_i",
+   "kind": "c",
+   "sigs": [
+    [
+     "handler_mode",
+     "1"
+    ]
+   ],
+   "label": "handler_mode",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "sregs",
+   "sp": "flags we, wdata",
+   "db": "flags",
+   "dp": "flags_we / flags_wdata",
+   "kind": "d",
+   "sigs": [
+    [
+     "sr_flags_we",
+     "1"
+    ],
+    [
+     "sr_flags_wdata",
+     "4"
+    ]
+   ],
+   "label": "sr_flags_we, sr_flags_wdata",
+   "width": "1, 4",
+   "thick": false
+  },
+  {
+   "sb": "sregs",
+   "sp": "sync_o",
+   "db": "redir",
+   "dp": "sync_redirect",
+   "kind": "c",
+   "sigs": [
+    [
+     "sync_redirect",
+     "1"
+    ]
+   ],
+   "label": "sync_redirect",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "branch",
+   "sp": "bu_taken / bu_target",
+   "db": "redir",
+   "dp": "bu_taken / bu_target",
+   "kind": "d",
+   "sigs": [
+    [
+     "bu_taken",
+     "1"
+    ],
+    [
+     "bu_target",
+     "32"
+    ]
+   ],
+   "label": "bu_taken, bu_target",
+   "width": "1, 32",
+   "thick": true
+  },
+  {
+   "sb": "idex",
+   "sp": "id_ex.pc / valid / dec",
+   "db": "redir",
+   "dp": "id_ex.pc",
+   "kind": "d",
+   "sigs": [
+    [
+     "id_ex.pc",
+     "32"
+    ]
+   ],
+   "label": "id_ex.pc",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "decode",
+   "sp": "dec_decoded",
+   "db": "idsel",
+   "dp": "dec_decoded",
+   "kind": "d",
+   "sigs": [
+    [
+     "dec_decoded",
+     "117"
+    ]
+   ],
+   "label": "dec_decoded",
+   "width": "117",
+   "thick": true
+  },
+  {
+   "sb": "ifid",
+   "sp": "fault_ID",
+   "db": "idsel",
+   "dp": "fault_ID",
+   "kind": "c",
+   "sigs": [
+    [
+     "fault_ID",
+     "1"
+    ]
+   ],
+   "label": "fault_ID",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "idsel",
+   "sp": "sp_access_ID",
+   "db": "haz",
+   "dp": "sp_access_ID",
+   "kind": "c",
+   "sigs": [
+    [
+     "sp_access_ID",
+     "1"
+    ]
+   ],
+   "label": "sp_access_ID",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "idsel",
+   "sp": "st2_hold",
+   "db": "fetch",
+   "dp": "st2_hold",
+   "kind": "c",
+   "sigs": [
+    [
+     "st2_hold",
+     "1"
+    ]
+   ],
+   "label": "st2_hold",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "idsel",
+   "sp": "st2_hold",
+   "db": "ifid",
+   "dp": "st2_hold",
+   "kind": "c",
+   "sigs": [
+    [
+     "st2_hold",
+     "1"
+    ]
+   ],
+   "label": "st2_hold",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "ifid",
+   "sp": "pc_ID / valid_ID",
+   "db": "idbr",
+   "dp": "pc_ID / valid_ID",
+   "kind": "d",
+   "sigs": [
+    [
+     "pc_ID",
+     "32"
+    ],
+    [
+     "valid_ID",
+     "1"
+    ]
+   ],
+   "label": "pc_ID, valid_ID",
+   "width": "32, 1",
+   "thick": true
+  },
+  {
+   "sb": "idsel",
+   "sp": "dec_ID",
+   "db": "idbr",
+   "dp": "dec_ID",
+   "kind": "d",
+   "sigs": [
+    [
+     "dec_ID",
+     "117"
+    ]
+   ],
+   "label": "dec_ID",
+   "width": "117",
+   "thick": true
+  },
+  {
+   "sb": "idbr",
+   "sp": "ID redirect",
+   "db": "fetch",
+   "dp": "ID redirect",
+   "kind": "c",
+   "sigs": [
+    [
+     "branch_taken_ID",
+     "1"
+    ],
+    [
+     "branch_target_ID",
+     "32"
+    ]
+   ],
+   "label": "branch_taken_ID, branch_target_ID",
+   "width": "1, 32",
+   "thick": true
+  },
+  {
+   "sb": "idbr",
+   "sp": "ID redirect",
+   "db": "ifid",
+   "dp": "branch_taken_ID",
+   "kind": "c",
+   "sigs": [
+    [
+     "branch_taken_ID",
+     "1"
+    ]
+   ],
+   "label": "branch_taken_ID",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "pc",
+   "sp": "front_stall",
+   "db": "idbr",
+   "dp": "front_stall",
+   "kind": "c",
+   "sigs": [
+    [
+     "front_stall",
+     "1"
+    ]
+   ],
+   "label": "front_stall",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "redir",
+   "sp": "branch_taken",
+   "db": "idbr",
+   "dp": "EX redirect",
+   "kind": "c",
+   "sigs": [
+    [
+     "branch_taken_EX",
+     "1"
+    ]
+   ],
+   "label": "branch_taken_EX",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "rfmux",
+   "sp": "flags",
+   "db": "rf",
+   "dp": "apsr_next",
+   "kind": "d",
+   "sigs": [
+    [
+     "apsr_flag_update",
+     "4"
+    ]
+   ],
+   "label": "apsr_flag_update",
+   "width": "4",
+   "thick": false
+  },
+  {
+   "sb": "rfmux",
+   "sp": "flag we",
+   "db": "rf",
+   "dp": "apsr_flag_we",
+   "kind": "c",
+   "sigs": [
+    [
+     "apsr_flag_we",
+     "1"
+    ]
+   ],
+   "label": "apsr_flag_we",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "rfmux",
+   "sp": "rd / we",
+   "db": "rf",
+   "dp": "rd / reg_we",
+   "kind": "c",
+   "sigs": [
+    [
+     "rd",
+     "4"
+    ],
+    [
+     "reg_we",
+     "1"
+    ]
+   ],
+   "label": "rd, reg_we",
+   "width": "4, 1",
+   "thick": false
+  },
+  {
+   "sb": "rfmux",
+   "sp": "wdata",
+   "db": "rf",
+   "dp": "write_data",
+   "kind": "d",
+   "sigs": [
+    [
+     "write_data",
+     "32"
+    ]
+   ],
+   "label": "write_data",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "rfmux",
+   "sp": "msp / psp",
+   "db": "rf",
+   "dp": "msp_we / psp_we / sp_wdata",
+   "kind": "d",
+   "sigs": [
+    [
+     "msp_we",
+     "1"
+    ],
+    [
+     "msp_wdata",
+     "32"
+    ],
+    [
+     "psp_we",
+     "1"
+    ],
+    [
+     "psp_wdata",
+     "32"
+    ]
+   ],
+   "label": "msp_we, msp_wdata, psp_we, psp_wdata",
+   "width": "1, 32, 1, 32",
+   "thick": true
+  },
+  {
+   "sb": "rfmux",
+   "sp": "spsel",
+   "db": "rf",
+   "dp": "spsel_we / spsel_wdata",
+   "kind": "c",
+   "sigs": [
+    [
+     "spsel_we",
+     "1"
+    ],
+    [
+     "spsel_wdata",
+     "1"
+    ]
+   ],
+   "label": "spsel_we, spsel_wdata",
+   "width": "1, 1",
+   "thick": false
+  },
+  {
+   "sb": "idsel",
+   "sp": "dec_ID.ra / rb",
+   "db": "rfmux",
+   "dp": "dec rb",
+   "kind": "c",
+   "sigs": [
+    [
+     "dec_ID.rb",
+     "4"
+    ]
+   ],
+   "label": "dec_ID.rb",
+   "width": "4",
+   "thick": false
+  },
+  {
+   "sb": "rfmux",
+   "sp": "rb",
+   "db": "rf",
+   "dp": "ra / rb",
+   "kind": "c",
+   "sigs": [
+    [
+     "rb",
+     "4"
+    ]
+   ],
+   "label": "rb",
+   "width": "4",
+   "thick": false
+  },
+  {
+   "sb": "fetch",
+   "sp": "boot MSP",
+   "db": "rfmux",
+   "dp": "boot MSP",
+   "kind": "d",
+   "sigs": [
+    [
+     "boot_msp_we",
+     "1"
+    ],
+    [
+     "boot_msp_wdata",
+     "32"
+    ]
+   ],
+   "label": "boot_msp_we, boot_msp_wdata",
+   "width": "1, 32",
+   "thick": true
+  },
+  {
+   "sb": "multi",
+   "sp": "store_reg",
+   "db": "rfmux",
+   "dp": "store reg",
+   "kind": "c",
+   "sigs": [
+    [
+     "multi_store_reg",
+     "4"
+    ]
+   ],
+   "label": "multi_store_reg",
+   "width": "4",
+   "thick": false
+  },
+  {
+   "sb": "mwb",
+   "sp": "rf write",
+   "db": "rfmux",
+   "dp": "multi wr",
+   "kind": "d",
+   "sigs": [
+    [
+     "multi_rf_we",
+     "1"
+    ],
+    [
+     "multi_rf_rd",
+     "4"
+    ],
+    [
+     "multi_rf_data",
+     "32"
+    ]
+   ],
+   "label": "multi_rf_we, multi_rf_rd, multi_rf_data",
+   "width": "1, 4, 32",
+   "thick": true
+  },
+  {
+   "sb": "excu",
+   "sp": "rf port",
+   "db": "rfmux",
+   "dp": "exc rf",
+   "kind": "d",
+   "sigs": [
+    [
+     "exc_rf_raddr",
+     "4"
+    ],
+    [
+     "exc_rf_we",
+     "1"
+    ],
+    [
+     "exc_rf_waddr",
+     "4"
+    ],
+    [
+     "exc_rf_wdata",
+     "32"
+    ]
+   ],
+   "label": "exc_rf_raddr, exc_rf_we, exc_rf_waddr, exc_rf_wdata",
+   "width": "4, 1, 4, 32",
+   "thick": true
+  },
+  {
+   "sb": "excu",
+   "sp": "sp / spsel writes",
+   "db": "rfmux",
+   "dp": "exc sp",
+   "kind": "d",
+   "sigs": [
+    [
+     "exc_msp_we",
+     "1"
+    ],
+    [
+     "exc_psp_we",
+     "1"
+    ],
+    [
+     "exc_sp_wdata",
+     "32"
+    ],
+    [
+     "exc_spsel_we",
+     "1"
+    ],
+    [
+     "exc_spsel_wdata",
+     "1"
+    ]
+   ],
+   "label": "exc_msp_we, exc_psp_we, exc_sp_wdata, exc_spsel_we, exc_spsel_wdata",
+   "width": "1, 1, 32, 1, 1",
+   "thick": true
+  },
+  {
+   "sb": "excu",
+   "sp": "xpsr write",
+   "db": "rfmux",
+   "dp": "exc xpsr",
+   "kind": "c",
+   "sigs": [
+    [
+     "exc_xpsr_we",
+     "1"
+    ],
+    [
+     "exc_xpsr_wdata[31:28]",
+     "4"
+    ]
+   ],
+   "label": "exc_xpsr_we, exc_xpsr_wdata[31:28]",
+   "width": "1, 4",
+   "thick": false
+  },
+  {
+   "sb": "excu",
+   "sp": "xpsr write",
+   "db": "sregs",
+   "dp": "ipsr_we / ipsr_wdata",
+   "kind": "d",
+   "sigs": [
+    [
+     "exc_xpsr_we",
+     "1"
+    ],
+    [
+     "exc_xpsr_wdata[5:0]",
+     "6"
+    ]
+   ],
+   "label": "exc_xpsr_we, exc_xpsr_wdata[5:0]",
+   "width": "1, 6",
+   "thick": false
+  },
+  {
+   "sb": "excu",
+   "sp": "xpsr write",
+   "db": "redir",
+   "dp": "exc thumb",
+   "kind": "c",
+   "sigs": [
+    [
+     "exc_xpsr_we",
+     "1"
+    ],
+    [
+     "exc_xpsr_wdata[24]",
+     "1"
+    ]
+   ],
+   "label": "exc_xpsr_we, exc_xpsr_wdata[24]",
+   "width": "1, 1",
+   "thick": false
+  },
+  {
+   "sb": "fetch",
+   "sp": "thumb_bit",
+   "db": "excu",
+   "dp": "thumb_bit",
+   "kind": "c",
+   "sigs": [
+    [
+     "thumb_bit",
+     "1"
+    ]
+   ],
+   "label": "thumb_bit",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "excu",
+   "sp": "redirect",
+   "db": "redir",
+   "dp": "exc_redirect",
+   "kind": "c",
+   "sigs": [
+    [
+     "exc_redirect",
+     "1"
+    ],
+    [
+     "exc_redirect_pc",
+     "32"
+    ]
+   ],
+   "label": "exc_redirect, exc_redirect_pc",
+   "width": "1, 32",
+   "thick": true
+  },
+  {
+   "sb": "exlogic",
+   "sp": "multi_jump",
+   "db": "redir",
+   "dp": "multi_jump",
+   "kind": "c",
+   "sigs": [
+    [
+     "multi_jump",
+     "1"
+    ]
+   ],
+   "label": "multi_jump",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "mwb",
+   "sp": "redirect",
+   "db": "redir",
+   "dp": "multi redirect pc",
+   "kind": "d",
+   "sigs": [
+    [
+     "multi_redirect_pc",
+     "32"
+    ],
+    [
+     "multi_redirect_thumb",
+     "1"
+    ]
+   ],
+   "label": "multi_redirect_pc, multi_redirect_thumb",
+   "width": "32, 1",
+   "thick": true
+  },
+  {
+   "sb": "idex",
+   "sp": "id_ex.pc / valid / dec",
+   "db": "redir",
+   "dp": "id_ex.dec.branch",
+   "kind": "c",
+   "sigs": [
+    [
+     "id_ex.dec.branch",
+     "2"
+    ]
+   ],
+   "label": "id_ex.dec.branch",
+   "width": "2",
+   "thick": false
+  },
+  {
+   "sb": "fwd",
+   "sp": "a_EX (branch / MSR)",
+   "db": "redir",
+   "dp": "a_EX[0]",
+   "kind": "c",
+   "sigs": [
+    [
+     "a_EX[0]",
+     "1"
+    ]
+   ],
+   "label": "a_EX[0]",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "redir",
+   "sp": "thumb write",
+   "db": "fetch",
+   "dp": "thumb write",
+   "kind": "c",
+   "sigs": [
+    [
+     "thumb_we",
+     "1"
+    ],
+    [
+     "thumb_wdata",
+     "1"
+    ]
+   ],
+   "label": "thumb_we, thumb_wdata",
+   "width": "1, 1",
+   "thick": false
+  },
+  {
+   "sb": "idex",
+   "sp": "id_ex.pc / valid / dec",
+   "db": "exlogic",
+   "dp": "id_ex",
+   "kind": "d",
+   "sigs": [
+    [
+     "id_ex.valid",
+     "1"
+    ],
+    [
+     "id_ex.pc",
+     "32"
+    ],
+    [
+     "id_ex.dec",
+     "117"
+    ]
+   ],
+   "label": "id_ex.valid, id_ex.pc, id_ex.dec",
+   "width": "1, 32, 117",
+   "thick": true
+  },
+  {
+   "sb": "fwd",
+   "sp": "a_EX (branch / MSR)",
+   "db": "exlogic",
+   "dp": "a_EX",
+   "kind": "d",
+   "sigs": [
+    [
+     "a_EX",
+     "32"
+    ]
+   ],
+   "label": "a_EX",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "sregs",
+   "sp": "handler_mode_o",
+   "db": "exlogic",
+   "dp": "handler_mode",
+   "kind": "c",
+   "sigs": [
+    [
+     "handler_mode",
+     "1"
+    ]
+   ],
+   "label": "handler_mode",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exmem",
+   "sp": "data_access",
+   "db": "exlogic",
+   "dp": "MEM state",
+   "kind": "c",
+   "sigs": [
+    [
+     "data_access",
+     "1"
+    ],
+    [
+     "ex_mem.wb_ctl",
+     "7"
+    ],
+    [
+     "ex_mem.multi",
+     "1"
+    ],
+    [
+     "ex_mem.pc",
+     "32"
+    ]
+   ],
+   "label": "data_access, ex_mem.wb_ctl, ex_mem.multi, ex_mem.pc",
+   "width": "1, 7, 1, 32",
+   "thick": true
+  },
+  {
+   "sb": "memwb",
+   "sp": "wb_memop",
+   "db": "exlogic",
+   "dp": "WB state",
+   "kind": "c",
+   "sigs": [
+    [
+     "wb_memop",
+     "1"
+    ],
+    [
+     "mem_wb.wb_ctl",
+     "7"
+    ]
+   ],
+   "label": "wb_memop, mem_wb.wb_ctl",
+   "width": "1, 7",
+   "thick": true
+  },
+  {
+   "sb": "lsu",
+   "sp": "busy / bus_busy",
+   "db": "exlogic",
+   "dp": "lsu_busy",
+   "kind": "c",
+   "sigs": [
+    [
+     "lsu_busy",
+     "1"
+    ]
+   ],
+   "label": "lsu_busy",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "lsutrack",
+   "sp": "lsu_fault",
+   "db": "exlogic",
+   "dp": "lsu_fault / pc",
+   "kind": "c",
+   "sigs": [
+    [
+     "lsu_fault",
+     "1"
+    ],
+    [
+     "lsu_fault_pc",
+     "32"
+    ],
+    [
+     "lsu_rsp_err",
+     "1"
+    ]
+   ],
+   "label": "lsu_fault, lsu_fault_pc, lsu_rsp_err",
+   "width": "1, 32, 1",
+   "thick": true
+  },
+  {
+   "sb": "mwb",
+   "sp": "busy / done",
+   "db": "exlogic",
+   "dp": "multi busy",
+   "kind": "c",
+   "sigs": [
+    [
+     "multi_wb_busy",
+     "1"
+    ],
+    [
+     "multi_instr_done",
+     "1"
+    ]
+   ],
+   "label": "multi_wb_busy, multi_instr_done",
+   "width": "1, 1",
+   "thick": false
+  },
+  {
+   "sb": "mwb",
+   "sp": "redirect",
+   "db": "exlogic",
+   "dp": "multi_redirect",
+   "kind": "c",
+   "sigs": [
+    [
+     "multi_redirect",
+     "1"
+    ],
+    [
+     "multi_redirect_pc",
+     "32"
+    ],
+    [
+     "multi_redirect_thumb",
+     "1"
+    ]
+   ],
+   "label": "multi_redirect, multi_redirect_pc, multi_redirect_thumb",
+   "width": "1, 32, 1",
+   "thick": true
+  },
+  {
+   "sb": "excu",
+   "sp": "status",
+   "db": "exlogic",
+   "dp": "exc status",
+   "kind": "c",
+   "sigs": [
+    [
+     "exc_busy",
+     "1"
+    ],
+    [
+     "exc_redirect",
+     "1"
+    ],
+    [
+     "entry_start",
+     "1"
+    ],
+    [
+     "exit_done",
+     "1"
+    ],
+    [
+     "bad_return",
+     "1"
+    ],
+    [
+     "frame_err",
+     "1"
+    ]
+   ],
+   "label": "exc_busy, exc_redirect, entry_start, exit_done, bad_return, frame_err",
+   "width": "1, 1, 1, 1, 1, 1",
+   "thick": false
+  },
+  {
+   "sb": "excctl",
+   "sp": "num / lockup",
+   "db": "exlogic",
+   "dp": "num / lockup",
+   "kind": "c",
+   "sigs": [
+    [
+     "exc_num",
+     "6"
+    ],
+    [
+     "lockup",
+     "1"
+    ]
+   ],
+   "label": "exc_num, lockup",
+   "width": "6, 1",
+   "thick": false
+  },
+  {
+   "sb": "pc",
+   "sp": "pipe_halt",
+   "db": "exlogic",
+   "dp": "pipe_halt",
+   "kind": "c",
+   "sigs": [
+    [
+     "pipe_halt",
+     "1"
+    ]
+   ],
+   "label": "pipe_halt",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "sregs",
+   "sp": "primask / ipsr",
+   "db": "exlogic",
+   "dp": "ipsr",
+   "kind": "c",
+   "sigs": [
+    [
+     "ipsr",
+     "6"
+    ]
+   ],
+   "label": "ipsr",
+   "width": "6",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "ex_kill",
+   "db": "sregs",
+   "dp": "exec_i",
+   "kind": "c",
+   "sigs": [
+    [
+     "!ex_kill",
+     "1"
+    ]
+   ],
+   "label": "!ex_kill",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "ex_kill",
+   "db": "branch",
+   "dp": "fire_ex",
+   "kind": "c",
+   "sigs": [
+    [
+     "!ex_kill",
+     "1"
+    ]
+   ],
+   "label": "!ex_kill",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "ex_kill",
+   "db": "exmem",
+   "dp": "ex_kill",
+   "kind": "c",
+   "sigs": [
+    [
+     "ex_kill",
+     "1"
+    ]
+   ],
+   "label": "ex_kill",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "ex_kill",
+   "db": "rfmux",
+   "dp": "ex_kill",
+   "kind": "c",
+   "sigs": [
+    [
+     "ex_kill",
+     "1"
+    ]
+   ],
+   "label": "ex_kill",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "exc_hold",
+   "db": "fetch",
+   "dp": "exc_hold",
+   "kind": "c",
+   "sigs": [
+    [
+     "exc_hold",
+     "1"
+    ]
+   ],
+   "label": "exc_hold",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "exc_hold",
+   "db": "ifid",
+   "dp": "exc_hold",
+   "kind": "c",
+   "sigs": [
+    [
+     "exc_hold",
+     "1"
+    ]
+   ],
+   "label": "exc_hold",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "exc_hold",
+   "db": "idbr",
+   "dp": "exc_hold",
+   "kind": "c",
+   "sigs": [
+    [
+     "exc_hold",
+     "1"
+    ]
+   ],
+   "label": "exc_hold",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "flush",
+   "db": "ifid",
+   "dp": "exc flush",
+   "kind": "c",
+   "sigs": [
+    [
+     "exc_redirect",
+     "1"
+    ],
+    [
+     "ex_take",
+     "1"
+    ],
+    [
+     "squash",
+     "1"
+    ],
+    [
+     "multi_redirect",
+     "1"
+    ]
+   ],
+   "label": "exc_redirect, ex_take, squash, multi_redirect",
+   "width": "1, 1, 1, 1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "flush",
+   "db": "idex",
+   "dp": "exc flush / ex_hold",
+   "kind": "c",
+   "sigs": [
+    [
+     "exc_busy",
+     "1"
+    ],
+    [
+     "ex_take",
+     "1"
+    ],
+    [
+     "pop_ret",
+     "1"
+    ],
+    [
+     "squash",
+     "1"
+    ],
+    [
+     "lockup",
+     "1"
+    ],
+    [
+     "multi_redirect",
+     "1"
+    ]
+   ],
+   "label": "exc_busy, ex_take, pop_ret, squash, lockup, multi_redirect",
+   "width": "1, 1, 1, 1, 1, 1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "ex_hold",
+   "db": "idex",
+   "dp": "exc flush / ex_hold",
+   "kind": "c",
+   "sigs": [
+    [
+     "ex_hold",
+     "1"
+    ]
+   ],
+   "label": "ex_hold",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "mem_squash",
+   "db": "memwb",
+   "dp": "mem_squash",
+   "kind": "c",
+   "sigs": [
+    [
+     "mem_squash",
+     "1"
+    ]
+   ],
+   "label": "mem_squash",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "mem_squash",
+   "db": "pc",
+   "dp": "mem_squash",
+   "kind": "c",
+   "sigs": [
+    [
+     "mem_squash",
+     "1"
+    ]
+   ],
+   "label": "mem_squash",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "mem_squash",
+   "db": "multi",
+   "dp": "mem_squash",
+   "kind": "c",
+   "sigs": [
+    [
+     "multi_in_mem",
+     "1"
+    ]
+   ],
+   "label": "multi_in_mem",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "requests",
+   "db": "excctl",
+   "dp": "requests",
+   "kind": "c",
+   "sigs": [
+    [
+     "fault_req",
+     "1"
+    ],
+    [
+     "svc_req",
+     "1"
+    ],
+    [
+     "irq_boundary",
+     "1"
+    ]
+   ],
+   "label": "fault_req, svc_req, irq_boundary",
+   "width": "1, 1, 1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "return commit",
+   "db": "excctl",
+   "dp": "return commit",
+   "kind": "c",
+   "sigs": [
+    [
+     "exc_exit_done || entry_undo",
+     "1"
+    ],
+    [
+     "entry_undo ? last_num : ipsr",
+     "6"
+    ]
+   ],
+   "label": "exc_exit_done || entry_undo, entry_undo ? last_num : ipsr",
+   "width": "1, 6",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "entry / exit",
+   "db": "excu",
+   "dp": "ret_addr / exit",
+   "kind": "d",
+   "sigs": [
+    [
+     "exc_ret_addr",
+     "32"
+    ],
+    [
+     "exc_exit_req",
+     "1"
+    ],
+    [
+     "exc_return",
+     "32"
+    ]
+   ],
+   "label": "exc_ret_addr, exc_exit_req, exc_return",
+   "width": "32, 1, 32",
+   "thick": true
+  },
+  {
+   "sb": "exlogic",
+   "sp": "exc_active",
+   "db": "memport",
+   "dp": "exc_active",
+   "kind": "c",
+   "sigs": [
+    [
+     "exc_active",
+     "1"
+    ]
+   ],
+   "label": "exc_active",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "multi_dep_ID",
+   "db": "pc",
+   "dp": "multi stall / wait",
+   "kind": "c",
+   "sigs": [
+    [
+     "multi_dep_ID",
+     "1"
+    ]
+   ],
+   "label": "multi_dep_ID",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "multi_running",
+   "db": "pc",
+   "dp": "multi stall / wait",
+   "kind": "c",
+   "sigs": [
+    [
+     "multi_running",
+     "1"
+    ]
+   ],
+   "label": "multi_running",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "multi_running",
+   "db": "rfmux",
+   "dp": "multi run",
+   "kind": "c",
+   "sigs": [
+    [
+     "multi_running",
+     "1"
+    ]
+   ],
+   "label": "multi_running",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exlogic",
+   "sp": "halt_o",
+   "db": "tl",
+   "dp": "halt_o",
+   "kind": "c",
+   "sigs": [
+    [
+     "halt_o",
+     "1"
+    ]
+   ],
+   "label": "halt_o",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "sregs",
+   "sp": "primask / ipsr",
+   "db": "excctl",
+   "dp": "primask",
+   "kind": "c",
+   "sigs": [
+    [
+     "primask",
+     "1"
+    ]
+   ],
+   "label": "primask",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "systick",
+   "sp": "tick_irq",
+   "db": "excctl",
+   "dp": "systick",
+   "kind": "c",
+   "sigs": [
+    [
+     "systick_irq_q",
+     "1"
+    ]
+   ],
+   "label": "systick_irq_q",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "counter",
+   "sp": "irq",
+   "db": "excctl",
+   "dp": "irq_i[1]",
+   "kind": "c",
+   "sigs": [
+    [
+     "irq_i[1] (counter_irq)",
+     "1"
+    ]
+   ],
+   "label": "irq_i[1] (counter_irq)",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "tl",
+   "sp": "irq0, irq2",
+   "db": "excctl",
+   "dp": "irq_i[0], irq_i[2]",
+   "kind": "c",
+   "sigs": [
+    [
+     "irq_i[0]",
+     "1"
+    ],
+    [
+     "irq_i[2]",
+     "1"
+    ]
+   ],
+   "label": "irq_i[0], irq_i[2]",
+   "width": "1, 1",
+   "thick": false
+  },
+  {
+   "sb": "excu",
+   "sp": "status",
+   "db": "excctl",
+   "dp": "entry_accept",
+   "kind": "c",
+   "sigs": [
+    [
+     "exc_entry_start",
+     "1"
+    ]
+   ],
+   "label": "exc_entry_start",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "excctl",
+   "sp": "entry request",
+   "db": "excu",
+   "dp": "entry_req / num",
+   "kind": "c",
+   "sigs": [
+    [
+     "exc_valid",
+     "1"
+    ],
+    [
+     "exc_num",
+     "6"
+    ]
+   ],
+   "label": "exc_valid, exc_num",
+   "width": "1, 6",
+   "thick": false
+  },
+  {
+   "sb": "rf",
+   "sp": "regfile data",
+   "db": "excu",
+   "dp": "rf_rdata",
+   "kind": "d",
+   "sigs": [
+    [
+     "regfile_b_data",
+     "32"
+    ]
+   ],
+   "label": "regfile_b_data",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "rf",
+   "sp": "msp / psp / spsel",
+   "db": "excu",
+   "dp": "msp / psp / spsel",
+   "kind": "d",
+   "sigs": [
+    [
+     "msp",
+     "32"
+    ],
+    [
+     "psp",
+     "32"
+    ],
+    [
+     "spsel",
+     "1"
+    ]
+   ],
+   "label": "msp, psp, spsel",
+   "width": "32, 32, 1",
+   "thick": true
+  },
+  {
+   "sb": "rf",
+   "sp": "apsr_flag_current",
+   "db": "excu",
+   "dp": "ncvz",
+   "kind": "d",
+   "sigs": [
+    [
+     "ncvz",
+     "4"
+    ]
+   ],
+   "label": "ncvz",
+   "width": "4",
+   "thick": false
+  },
+  {
+   "sb": "sregs",
+   "sp": "primask / ipsr",
+   "db": "excu",
+   "dp": "ipsr",
+   "kind": "d",
+   "sigs": [
+    [
+     "ipsr",
+     "6"
+    ]
+   ],
+   "label": "ipsr",
+   "width": "6",
+   "thick": false
+  },
+  {
+   "sb": "lsu",
+   "sp": "data_req",
+   "db": "memport",
+   "dp": "normal req",
+   "kind": "d",
+   "sigs": [
+    [
+     "data_req_valid",
+     "1"
+    ],
+    [
+     "data_req_addr",
+     "32"
+    ],
+    [
+     "data_req_write",
+     "1"
+    ],
+    [
+     "data_req_size",
+     "2"
+    ],
+    [
+     "data_req_wdata",
+     "32"
+    ]
+   ],
+   "label": "data_req_valid, data_req_addr, data_req_write, data_req_size, data_req_wdata",
+   "width": "1, 32, 1, 2, 32",
+   "thick": true
+  },
+  {
+   "sb": "lsu",
+   "sp": "busy / bus_busy",
+   "db": "memport",
+   "dp": "bus_busy",
+   "kind": "c",
+   "sigs": [
+    [
+     "lsu_bus_busy",
+     "1"
+    ]
+   ],
+   "label": "lsu_bus_busy",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "memport",
+   "sp": "normal ready / rsp",
+   "db": "lsu",
+   "dp": "data_req_ready / data_rsp",
+   "kind": "d",
+   "sigs": [
+    [
+     "data_req_ready",
+     "1"
+    ],
+    [
+     "data_rsp_valid",
+     "1"
+    ],
+    [
+     "data_rsp_err",
+     "1"
+    ],
+    [
+     "data_rsp_data",
+     "32"
+    ]
+   ],
+   "label": "data_req_ready, data_rsp_valid, data_rsp_err, data_rsp_data",
+   "width": "1, 1, 1, 32",
+   "thick": true
+  },
+  {
+   "sb": "excu",
+   "sp": "mem request",
+   "db": "memport",
+   "dp": "exc req",
+   "kind": "d",
+   "sigs": [
+    [
+     "exc_mem_valid",
+     "1"
+    ],
+    [
+     "exc_mem_write",
+     "1"
+    ],
+    [
+     "exc_mem_addr",
+     "32"
+    ],
+    [
+     "exc_mem_wdata",
+     "32"
+    ]
+   ],
+   "label": "exc_mem_valid, exc_mem_write, exc_mem_addr, exc_mem_wdata",
+   "width": "1, 1, 32, 32",
+   "thick": true
+  },
+  {
+   "sb": "memport",
+   "sp": "exc ready / rsp",
+   "db": "excu",
+   "dp": "mem ready / rsp",
+   "kind": "d",
+   "sigs": [
+    [
+     "exc_mem_ready",
+     "1"
+    ],
+    [
+     "exc_mem_rsp_valid",
+     "1"
+    ],
+    [
+     "exc_mem_rsp_err",
+     "1"
+    ],
+    [
+     "exc_mem_rdata",
+     "32"
+    ]
+   ],
+   "label": "exc_mem_ready, exc_mem_rsp_valid, exc_mem_rsp_err, exc_mem_rdata",
+   "width": "1, 1, 1, 32",
+   "thick": true
+  },
+  {
+   "sb": "memport",
+   "sp": "data_req",
+   "db": "mgr",
+   "dp": "data_req",
+   "kind": "d",
+   "sigs": [
+    [
+     "bus_data_req_valid",
+     "1"
+    ],
+    [
+     "bus_data_req_addr",
+     "32"
+    ],
+    [
+     "bus_data_req_write",
+     "1"
+    ],
+    [
+     "bus_data_req_size",
+     "2"
+    ],
+    [
+     "bus_data_req_wdata",
+     "32"
+    ]
+   ],
+   "label": "bus_data_req_valid, bus_data_req_addr, bus_data_req_write, bus_data_req_size, bus_data_req_wdata",
+   "width": "1, 32, 1, 2, 32",
+   "thick": true
+  },
+  {
+   "sb": "mgr",
+   "sp": "data_req_ready",
+   "db": "memport",
+   "dp": "mgr ready / rsp",
+   "kind": "c",
+   "sigs": [
+    [
+     "bus_data_req_ready",
+     "1"
+    ]
+   ],
+   "label": "bus_data_req_ready",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "mgr",
+   "sp": "data_rsp",
+   "db": "memport",
+   "dp": "mgr ready / rsp",
+   "kind": "d",
+   "sigs": [
+    [
+     "bus_data_rsp_valid",
+     "1"
+    ],
+    [
+     "bus_data_rsp_err",
+     "1"
+    ],
+    [
+     "bus_data_rsp_data",
+     "32"
+    ]
+   ],
+   "label": "bus_data_rsp_valid, bus_data_rsp_err, bus_data_rsp_data",
+   "width": "1, 1, 32",
+   "thick": true
+  },
+  {
+   "sb": "exmem",
+   "sp": "multi command",
+   "db": "multi",
+   "dp": "multi command",
+   "kind": "d",
+   "sigs": [
+    [
+     "ex_mem.multi",
+     "1"
+    ],
+    [
+     "multi_is_load",
+     "1"
+    ],
+    [
+     "multi_is_push",
+     "1"
+    ],
+    [
+     "multi_is_stack",
+     "1"
+    ],
+    [
+     "multi_base_reg",
+     "4"
+    ],
+    [
+     "ex_mem.result",
+     "32"
+    ],
+    [
+     "multi_reg_list",
+     "16"
+    ]
+   ],
+   "label": "ex_mem.multi, multi_is_load, multi_is_push, multi_is_stack, multi_base_reg, ex_mem.result, multi_reg_list",
+   "width": "1, 1, 1, 1, 4, 32, 16",
+   "thick": true
+  },
+  {
+   "sb": "rf",
+   "sp": "regfile data",
+   "db": "multi",
+   "dp": "store data",
+   "kind": "d",
+   "sigs": [
+    [
+     "regfile_b_data",
+     "32"
+    ]
+   ],
+   "label": "regfile_b_data",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "multi",
+   "sp": "request",
+   "db": "lsu",
+   "dp": "multi request",
+   "kind": "d",
+   "sigs": [
+    [
+     "multi_request",
+     "1"
+    ],
+    [
+     "multi_addr",
+     "32"
+    ],
+    [
+     "multi_wdata",
+     "32"
+    ],
+    [
+     "multi_write",
+     "1"
+    ]
+   ],
+   "label": "multi_request, multi_addr, multi_wdata, multi_write",
+   "width": "1, 32, 32, 1",
+   "thick": true
+  },
+  {
+   "sb": "mgr",
+   "sp": "data_rsp",
+   "db": "multi",
+   "dp": "bus response",
+   "kind": "d",
+   "sigs": [
+    [
+     "data_rsp_valid",
+     "1"
+    ],
+    [
+     "data_rsp_err",
+     "1"
+    ],
+    [
+     "data_rsp_data",
+     "32"
+    ]
+   ],
+   "label": "data_rsp_valid, data_rsp_err, data_rsp_data",
+   "width": "1, 1, 32",
+   "thick": true
+  },
+  {
+   "sb": "multi",
+   "sp": "load / done",
+   "db": "mwb",
+   "dp": "load / done",
+   "kind": "d",
+   "sigs": [
+    [
+     "multi_load_valid",
+     "1"
+    ],
+    [
+     "multi_load_reg",
+     "4"
+    ],
+    [
+     "multi_load_data",
+     "32"
+    ],
+    [
+     "multi_done",
+     "1"
+    ],
+    [
+     "multi_base_writeback",
+     "1"
+    ],
+    [
+     "multi_new_base",
+     "32"
+    ]
+   ],
+   "label": "multi_load_valid, multi_load_reg, multi_load_data, multi_done, multi_base_writeback, multi_new_base",
+   "width": "1, 4, 32, 1, 1, 32",
+   "thick": true
+  },
+  {
+   "sb": "mwb",
+   "sp": "load_ready",
+   "db": "multi",
+   "dp": "load_ready",
+   "kind": "c",
+   "sigs": [
+    [
+     "multi_load_ready",
+     "1"
+    ]
+   ],
+   "label": "multi_load_ready",
+   "width": "1",
+   "thick": false
+  },
+  {
+   "sb": "exmem",
+   "sp": "multi command",
+   "db": "mwb",
+   "dp": "start / base reg",
+   "kind": "c",
+   "sigs": [
+    [
+     "multi_in_mem && multi_ready",
+     "1"
+    ],
+    [
+     "ex_mem.multi_base_reg",
+     "4"
+    ]
+   ],
+   "label": "multi_in_mem && multi_ready, ex_mem.multi_base_reg",
+   "width": "1, 4",
+   "thick": false
+  },
+  {
+   "sb": "lsu",
+   "sp": "lsu_req_ready / rsp_valid / busy",
+   "db": "lsutrack",
+   "dp": "accept / rsp",
+   "kind": "c",
+   "sigs": [
+    [
+     "lsu_req_ready",
+     "1"
+    ],
+    [
+     "lsu_rsp_valid",
+     "1"
+    ],
+    [
+     "lsu_rsp_err",
+     "1"
+    ]
+   ],
+   "label": "lsu_req_ready, lsu_rsp_valid, lsu_rsp_err",
+   "width": "1, 1, 1",
+   "thick": false
+  },
+  {
+   "sb": "multi",
+   "sp": "load / done",
+   "db": "lsutrack",
+   "dp": "multi done / fault",
+   "kind": "c",
+   "sigs": [
+    [
+     "multi_done",
+     "1"
+    ],
+    [
+     "multi_fault",
+     "1"
+    ]
+   ],
+   "label": "multi_done, multi_fault",
+   "width": "1, 1",
+   "thick": false
+  },
+  {
+   "sb": "exmem",
+   "sp": "result + controls",
+   "db": "lsutrack",
+   "dp": "ex_mem.pc",
+   "kind": "d",
+   "sigs": [
+    [
+     "ex_mem.pc",
+     "32"
+    ]
+   ],
+   "label": "ex_mem.pc",
+   "width": "32",
+   "thick": true
+  },
+  {
+   "sb": "lsutrack",
+   "sp": "lsu_fault",
+   "db": "wb",
+   "dp": "lsu_fault",
+   "kind": "c",
+   "sigs": [
+    [
+     "lsu_fault",
+     "1"
+    ],
+    [
+     "lsu_rsp_err",
+     "1"
+    ]
+   ],
+   "label": "lsu_fault, lsu_rsp_err",
+   "width": "1, 1",
+   "thick": false
+  },
+  {
+   "sb": "exmem",
+   "sp": "systick access",
+   "db": "systick",
+   "dp": "sel / write / addr",
+   "kind": "d",
+   "sigs": [
+    [
+     "systick_sel",
+     "1"
+    ],
+    [
+     "lsu_req_write",
+     "1"
+    ],
+    [
+     "ex_mem.result[3:2]",
+     "2"
+    ],
+    [
+     "ex_mem.store_data",
+     "32"
+    ]
+   ],
+   "label": "systick_sel, lsu_req_write, ex_mem.result[3:2], ex_mem.store_data",
+   "width": "1, 1, 2, 32",
+   "thick": true
+  },
+  {
+   "sb": "systick",
+   "sp": "rdata",
+   "db": "memwb",
+   "dp": "systick rdata",
+   "kind": "d",
+   "sigs": [
+    [
+     "systick_rdata",
+     "32"
+    ],
+    [
+     "systick_hit",
+     "1"
+    ]
+   ],
+   "label": "systick_rdata, systick_hit",
+   "width": "32, 1",
+   "thick": true
+  },
+  {
+   "sb": "exmem",
+   "sp": "result + controls",
+   "db": "pc",
+   "dp": "mem_addr / size",
+   "kind": "d",
+   "sigs": [
+    [
+     "ex_mem.result",
+     "32"
+    ],
+    [
+     "ex_mem.mem_ctl[2:1]",
+     "2"
+    ],
+    [
+     "systick_hit",
+     "1"
+    ]
+   ],
+   "label": "ex_mem.result, ex_mem.mem_ctl[2:1], systick_hit",
+   "width": "32, 2, 1",
+   "thick": true
+  }
+ ],
+ "hangs": []
+};
+DATA.blocks.forEach(b => { b.sel = b.sel || []; b.inv = b.inv || []; b.shape = b.shape || 'box'; });
+
+function sigHTML(w) {
+  return w.sigs.map(s => '<b>' + s[0] + '</b> [' + s[1] + ']').join('<br>');
+}
+const IFACE = [
+  ['clock', 'in', '1'], ['reset_n', 'in', '1 (synchronous, active low)'], ['halt_o', 'out', '1'], ['pc_o', 'out', '32'],
+  ['haddr_o', 'out', '32'], ['htrans_o', 'out', '2'], ['hwrite_o', 'out', '1'], ['hsize_o', 'out', '3'],
+  ['hburst_o', 'out', '3'], ['hprot_o', 'out', '4'], ['hmastlock_o', 'out', '1'], ['hwdata_o', 'out', '32'],
+  ['hrdata_i', 'in', '32'], ['hready_i', 'in', '1'], ['hresp_i', 'in', '1'], ['irq_i', 'in', '3']];
+function extraDefault() {
+  const rows = IFACE.map(r => '<tr><td class="k">' + r[0] + '</td><td>' + r[1] + ' [' + r[2] + ']</td></tr>').join('');
+  // every signal on a wire, once: name, width, who drives it and who reads it
+  const sig = {};
+  DATA.wires.forEach(w => w.sigs.forEach(s => {
+    const k = s[0] + '|' + s[1];
+    const o = sig[k] = sig[k] || { n: s[0], w: s[1], from: new Set(), to: new Set() };
+    o.from.add(blocks[w.sb].title); o.to.add(blocks[w.db].title);
+  }));
+  const list = Object.values(sig).sort((a, b) => a.n.localeCompare(b.n));
+  const srows = list.map(o => '<tr><td class="k">' + o.n + '</td><td>[' + o.w + ']</td><td>' + [...o.from].join(', ') + ' &rarr; ' + [...o.to].join(', ') + '</td></tr>').join('');
+  return '<h3>cpu_core ports</h3><table>' + rows + '</table>' +
+    '<h3>Pipeline register widths</h3><table><tr><td class="k">decode_t</td><td>[117]</td></tr><tr><td class="k">id_ex_t</td><td>[214]</td></tr>' +
+    '<tr><td class="k">ex_mem_t</td><td>[132]</td></tr><tr><td class="k">mem_wb_t</td><td>[76]</td></tr></table>' +
+    '<h3>All signals (' + list.length + ')</h3><table>' + srows + '</table>';
+}
+const NS = 'http://www.w3.org/2000/svg';
+const el = (t, a = {}, ...kids) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); kids.forEach(c => e.append(c)); return e; };
+const svg = document.getElementById('canvas');
+const root = el('g'); svg.append(root);
+const blocks = Object.fromEntries(DATA.blocks.map(b => [b.id, b]));
+const PY = 44, PS = 18;
+// port positions
+DATA.blocks.forEach(b => {
+  b.pin = {}; b.pout = {};
+  const left = b.ins.filter(p => !b.sel.includes(p));
+  const small = b.shape === 'adder' || b.shape === 'and';
+  const ys = (n, i) => small ? b.y + b.h * (i + 1) / (n + 1) : b.shape === 'alu' ? b.y + (b.h - 18) * (i + 1) / (n + 1) : b.y + PY + 8 + i * PS;
+  left.forEach((p, i) => b.pin[p] = { x: b.x, y: ys(left.length, i) });
+  b.sel.forEach((p, j) => b.pin[p] = { x: b.x + b.w * (j + 1) / (b.sel.length + 1), y: b.y + b.h, sel: true });
+  b.outs.forEach((p, i) => b.pout[p] = { x: b.x + b.w, y: ys(b.outs.length, i) });
+});
+const minY = Math.min(...DATA.blocks.map(b => b.y)), maxY = Math.max(...DATA.blocks.map(b => b.y + b.h));
+const maxX = Math.max(...DATA.blocks.map(b => b.x + b.w));
+const LANES = {};
+['top', 'top2', 'top3', 'top4', 'top5'].forEach((n, i) => LANES[n] = minY - 30 - i * 16);
+['bot', 'bot2', 'bot3', 'bot4', 'bot5', 'bot6'].forEach((n, i) => LANES[n] = maxY + 30 + i * 16);
+
+// stage bands
+const STAGES = [["IF", 0, 332], ["IF/ID + register file", 335, 667], ["ID", 670, 1017], ["ID/EX", 1020, 1436], ["EX control", 1439, 1828], ["EX execute", 1831, 2254], ["EX/MEM", 2257, 2666], ["MEM + control", 2669, 3168], ["MEM/WB + manager", 3171, 3615], ["WB", 3618, 4014], ["AHB-Lite", 4017, 4413], ["Subordinates", 4416, 4756], ["APB peripherals", 4759, 5099]];
+const bandG = el('g'); root.append(bandG);
+let top0, bandH;
+
+// wires
+const wireG = el('g'), blkG = el('g'), lblG = el('g');
+root.append(wireG, blkG, lblG);
+const colR = {}, colL = {};
+DATA.blocks.forEach(b => { colR[b.col] = Math.max(colR[b.col] ?? 0, b.x + b.w); colL[b.col] = Math.min(colL[b.col] ?? 1e9, b.x); });
+const midY = (minY + maxY) / 2;
+// group wires by source port; long ones (more than one column) get a lane shared by the group
+const groups = {};
+DATA.wires.forEach((w, i) => { const k = w.sb + '.' + w.sp; (groups[k] = groups[k] || []).push(i); });
+const gIdx = {}; Object.keys(groups).forEach((k, n) => gIdx[k] = n);
+const laneOf = {};
+const longG = Object.keys(groups).filter(k => groups[k].some(i => blocks[DATA.wires[i].db].col - blocks[DATA.wires[i].sb].col !== 1));
+const spanOf = k => Math.max(...groups[k].map(i => Math.abs(blocks[DATA.wires[i].db].col - blocks[DATA.wires[i].sb].col)));
+const side = k => { const ws = groups[k].map(i => DATA.wires[i]); const pref = ws.find(w => w.lane); if (pref) return pref.lane.startsWith('top') ? 'top' : 'bot'; const s = blocks[ws[0].sb].pout[ws[0].sp].y; return s < midY ? 'top' : 'bot'; };
+['top', 'bot'].forEach(sd => {
+  longG.filter(k => side(k) === sd).sort((a, b) => spanOf(a) - spanOf(b)).forEach((k, n) => laneOf[k] = sd === 'top' ? minY - 26 - n * 13 : maxY + 26 + n * 13);
+});
+const lanesTop = Math.min(minY, ...Object.values(laneOf)), lanesBot = Math.max(maxY, ...Object.values(laneOf));
+top0 = lanesTop - 70; bandH = (lanesBot + 40) - top0;
+STAGES.forEach(([n, x0, x1], i) => {
+  if (i % 2 === 0) bandG.append(el('rect', { class: 'band', x: x0, y: top0, width: x1 - x0, height: bandH }));
+  const t = el('text', { class: 'bandlbl', x: (x0 + x1) / 2, y: top0 + 30, 'text-anchor': 'middle' }); t.textContent = n; bandG.append(t);
+});
+
+const wires = DATA.wires.map((w, i) => {
+  const sbk = blocks[w.sb], dbk = blocks[w.db];
+  const s = sbk.pout[w.sp], d0 = dbk.pin[w.dp];
+  if (!s || !d0) throw new Error('bad wire ' + w.sb + '.' + w.sp + ' -> ' + w.db + '.' + w.dp);
+  const d = d0.sel ? { x: d0.x, y: d0.y + 20 + (i % 3) * 4 } : d0;
+  const k = w.sb + '.' + w.sp, gi = gIdx[k], dc = dbk.col - sbk.col;
+  const sx = colR[sbk.col] + 10 + (gi % 6) * 4, dx = colL[dbk.col] - 10 - (i % 6) * 4;
+  let pts;
+  if (laneOf[k] !== undefined && dc !== 1) {
+    const ly = laneOf[k];
+    pts = [[s.x, s.y], [sx, s.y], [sx, ly], [dx, ly], [dx, d.y], [d.x, d.y]];
+  } else if (dc === 1) {
+    const gapMid = (colR[sbk.col] + colL[dbk.col]) / 2, xm = Math.min(gapMid + ((gi % 7) - 3) * 4, dx);
+    pts = [[s.x, s.y], [Math.max(xm, sx), s.y], [Math.max(xm, sx), d.y], [d.x, d.y]];
+  } else { // same column, below/above: go around on the right
+    pts = [[s.x, s.y], [sx, s.y], [sx, d.y], [d.x, d.y]];
+  }
+  if (d0.sel) pts.push([d0.x, d0.y]);
+  const dd = 'M' + pts.map(p => p.join(' ')).join(' L');
+  const cls = 'wire ' + w.kind + (w.virt ? ' virt' : '') + (w.thick ? ' thick' : '');
+  const path = el('path', { class: cls, d: dd });
+  const hit = el('path', { class: 'hit', d: dd });
+  wireG.append(path, hit);
+  // label near source's elbow
+    const lbl = el('text', { class: 'wlbl', x: pts[1][0] + 4, y: (pts.length > 4 ? pts[2][1] + (pts[2][1] < pts[0][1] ? 14 : -5) : (pts[1][1] + pts[2][1]) / 2) });
+  lbl.textContent = w.label + (w.width ? ' [' + w.width + ']' : ''); lblG.append(lbl);
+  const obj = { w, path, hit, lbl, i };
+  [path, hit].forEach(e => {
+    e.addEventListener('mouseenter', ev => { focusWires([obj]); tip(ev, sigHTML(w) + '<br><span style="color:var(--muted)">' + w.sb + '.' + w.sp + ' &rarr; ' + w.db + '.' + w.dp + '</span>'); });
+    e.addEventListener('mousemove', ev => tip(ev));
+    e.addEventListener('mouseleave', () => { clearFocus(); tip(null); });
+  });
+  return obj;
+});
+
+// open (not yet connected) wires: short red stub ending in an open circle
+const HL = 56;
+const hangs = (DATA.hangs || []).map((h, n) => {
+  const bk = blocks[h.b];
+  const pt = h.hang === 'in' ? bk.pin[h.p] : bk.pout[h.p];
+  if (!pt) throw new Error('bad hang ' + h.b + '.' + h.p);
+  let a, e, tx, ty, anc, mid = [];
+  if (h.hang === 'in') {
+    if (pt.sel) { a = [pt.x, pt.y]; e = [pt.x, pt.y + HL]; tx = pt.x + 8; ty = pt.y + HL + 4; anc = 'start'; }
+    else { const dy = (n % 2) * 0; a = [pt.x, pt.y]; e = [pt.x - HL, pt.y + dy]; tx = pt.x - HL - 8; ty = pt.y - 8; anc = 'end'; }
+  } else { const dy = (n % 2 ? 1 : -1) * 24; a = [pt.x, pt.y]; e = [pt.x + HL, pt.y + dy]; mid = [[pt.x + 16, pt.y], [pt.x + 16, pt.y + dy]]; tx = pt.x + HL + 8; ty = pt.y + dy + 4; anc = 'start'; }
+  const dstr = 'M' + [a, ...mid, e].map(q => q.join(' ')).join(' L');
+  const path = el('path', { class: 'wire hang ' + h.kind + ((h.width === '32' || h.width === 'struct') ? ' thick' : ''), d: dstr });
+  const dot = el('circle', { class: 'hangdot', cx: e[0], cy: e[1], r: 5.5 });
+  const lb = el('text', { class: 'hanglbl', x: tx, y: ty, 'text-anchor': anc }); lb.textContent = h.short;
+  const hit = el('path', { class: 'hit', d: dstr });
+  wireG.append(path, hit, dot); lblG.append(lb);
+  [path, hit, dot].forEach(x => {
+    x.addEventListener('mouseenter', ev => tip(ev, '<b style="color:var(--hang)">OPEN</b> ' + h.label + '<br><span style="color:var(--muted)">' + h.b + '.' + h.p + '</span>'));
+    x.addEventListener('mousemove', ev => tip(ev));
+    x.addEventListener('mouseleave', () => tip(null));
+  });
+  return h;
+});
+
+// blocks
+const bg = {};
+DATA.blocks.forEach(b => {
+  const g = el('g', { class: 'blk ' + b.kind + ' ' + b.shape, 'data-id': b.id });
+  const { x, y, w, h } = b;
+  const P = (...p) => 'M' + p.map(q => q.join(' ')).join(' L') + ' Z';
+  let body;
+  if (b.shape === 'mux') {            // trapezoid: wide input side, narrow output side
+    const ins = 20; body = el('path', { class: 'body', d: P([x, y], [x + w, y + ins], [x + w, y + h - ins], [x, y + h]) });
+  } else if (b.shape === 'alu') {     // classic ALU: V notch on the input side, narrow output
+    const ins = 26, nh = 12, nd = 16, my = y + (h - 18) / 2;
+    body = el('path', { class: 'body', d: P([x, y], [x + w, y + ins], [x + w, y + h - ins], [x, y + h], [x, my + nh], [x + nd, my], [x, my - nh]) });
+  } else if (b.shape === 'adder') {   // circle with a plus
+    const r = w / 2 - 6, cx = x + w / 2, cy = y + h / 2;
+    body = el('circle', { class: 'body', cx, cy, r });
+    g.append(body);
+    g.append(el('path', { class: 'clk', d: `M${cx - r * .5} ${cy} H${cx + r * .5} M${cx} ${cy - r * .5} V${cy + r * .5}` }));
+    b.ins.forEach(p => { const q = b.pin[p]; const dx = Math.sqrt(Math.max(0, r * r - (q.y - cy) * (q.y - cy))); g.append(el('line', { class: 'cellln', x1: q.x, y1: q.y, x2: cx - dx, y2: q.y, style: 'opacity:1' })); });
+    b.outs.forEach(p => { const q = b.pout[p]; g.append(el('line', { class: 'cellln', x1: cx + r, y1: cy, x2: q.x, y2: q.y, style: 'opacity:1' })); });
+  } else if (b.shape === 'and') {     // AND gate, flat input side and rounded output side
+    const rr = h / 2, flat = w - rr - 6;
+    body = el('path', { class: 'body', d: `M${x + 6} ${y} H${x + 6 + flat} A${rr} ${rr} 0 0 1 ${x + 6 + flat} ${y + h} H${x + 6} Z` });
+    g.append(body);
+    b.ins.forEach(p => { const q = b.pin[p]; g.append(el('line', { class: 'cellln', x1: q.x, y1: q.y, x2: x + 6, y2: q.y, style: 'opacity:1' })); });
+    b.inv.forEach(p => { const q = b.pin[p]; g.append(el('circle', { class: 'dot', cx: x + 6 - 0, cy: q.y, r: 4.5 })); });
+    b.outs.forEach(p => { const q = b.pout[p]; g.append(el('line', { class: 'cellln', x1: x + 6 + flat + rr, y1: y + h / 2, x2: q.x, y2: q.y, style: 'opacity:1' })); });
+    const t0 = el('text', { class: 'cellt', x: x + 6 + flat / 2, y: y + h / 2 + 4, 'text-anchor': 'middle' }); t0.textContent = '&'; g.append(t0);
+  } else body = el('rect', { class: 'body', x, y, width: w, height: h, rx: b.shape === 'box' ? 6 : 3 });
+  if (b.shape !== 'adder' && b.shape !== 'and') g.append(body);
+  if (b.shape === 'mem') {            // RAM symbol: stacked storage cells
+    g.append(el('rect', { class: 'body2', x: x + 6, y: y + 6, width: w - 12, height: h - 12, rx: 2 }));
+    const cy = y + h - 62, cw = (w - 36) / 2;
+    [['Code', 0], ['SRAM', 1]].forEach(([n, i]) => {
+      const cx = x + 14 + i * (cw + 8);
+      g.append(el('rect', { class: 'cell', x: cx, y: cy, width: cw, height: 46 }));
+      for (let r = 1; r < 4; r++) g.append(el('line', { class: 'cellln', x1: cx, x2: cx + cw, y1: cy + r * 11.5, y2: cy + r * 11.5 }));
+      const t1 = el('text', { class: 'cellt', x: cx + cw / 2, y: cy + 17, 'text-anchor': 'middle' }); t1.textContent = n + (i ? '' : ' (ro)'); g.append(t1);
+      const t2 = el('text', { class: 'cellt s', x: cx + cw / 2, y: cy + 34, 'text-anchor': 'middle' }); t2.textContent = i ? '0x2000_0000' : '0x0000_0000'; g.append(t2);
+    });
+  }
+  if (b.shape === 'rf') {             // register file: r0-r15 + APSR, and the banked r13 (MSP, PSP, selector mux)
+    const T = (tx, ty, str, cls, anc) => { const e = el('text', { class: cls, x: tx, y: ty }); if (anc) e.setAttribute('text-anchor', anc); e.textContent = str; g.append(e); };
+    const y0 = y + 196, cw = (w - 28) / 8;
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 8; c++) g.append(el('rect', { class: 'cell' + (r * 8 + c + 8 === 13 ? ' sp' : ''), x: x + 14 + c * cw, y: y0 + r * 16, width: cw, height: 16 }));
+    T(x + w / 2, y0 + 46, 'r0-r15 + APSR (NZCV); r13 = SP bank', 'cellt s', 'middle');
+    g.append(el('rect', { class: 'frame', x: x + 10, y: y0 + 56, width: w - 20, height: 188, rx: 6 }));
+    T(x + 14, y0 + 71, 'r13 (SP), banked', 'cellt');
+    g.append(el('rect', { class: 'cell bank', x: x + 16, y: y0 + 82, width: 100, height: 38 }));
+    T(x + 66, y0 + 99, 'MSP', 'cellt c'); T(x + 66, y0 + 113, 'rst 0x2000_0400', 'cellt s', 'middle');
+    g.append(el('rect', { class: 'cell bank', x: x + 16, y: y0 + 132, width: 100, height: 38 }));
+    T(x + 66, y0 + 149, 'PSP', 'cellt c'); T(x + 66, y0 + 163, 'rst 0', 'cellt s', 'middle');
+    const mx = x + 146, mw = 30, my = y0 + 78, mh = 96;
+    g.append(el('path', { class: 'body', d: `M${mx} ${my} L${mx + mw} ${my + 20} L${mx + mw} ${my + mh - 20} L${mx} ${my + mh} Z` }));
+    g.append(el('path', { class: 'arr', d: `M${x + 116} ${y0 + 101} H${mx} M${x + 116} ${y0 + 151} H${mx}` }));
+    T(mx + 4, y0 + 97, '0', 'cellt s'); T(mx + 4, y0 + 147, '1', 'cellt s');
+    g.append(el('path', { class: 'arr', d: `M${mx + mw} ${y0 + 126} H${x + w - 14}` }));
+    T(mx + mw + 6, y0 + 120, 'sp_o', 'cellt s'); T(mx + mw + 6, y0 + 142, 'r13 reads', 'cellt s');
+    g.append(el('circle', { class: 'dot selp', cx: mx + mw / 2, cy: my + mh, r: 3.5 }));
+    g.append(el('path', { class: 'arrc', d: `M${mx + mw / 2} ${my + mh} V${y0 + 196}` }));
+    g.append(el('rect', { class: 'cell', x: x + 16, y: y0 + 196, width: 100, height: 34 }));
+    T(x + 66, y0 + 211, 'CONTROL.SPSEL', 'cellt c'); T(x + 66, y0 + 224, 'rst 0', 'cellt s', 'middle');
+    g.append(el('rect', { class: 'cell', x: x + 128, y: y0 + 196, width: 108, height: 34, rx: 8 }));
+    T(x + 182, y0 + 211, 'SPSEL & ~handler', 'cellt c'); T(x + 182, y0 + 224, '(handler_mode_i)', 'cellt s', 'middle');
+    g.append(el('path', { class: 'arrc', d: `M${x + 116} ${y0 + 213} H${x + 128}` }));
+  }
+  if (b.shape === 'sregs') {          // special_regs: PRIMASK and IPSR cells
+    const T = (tx, ty, str, cls, anc) => { const e = el('text', { class: cls, x: tx, y: ty }); if (anc) e.setAttribute('text-anchor', anc); e.textContent = str; g.append(e); };
+    const y0 = y + 196;
+    g.append(el('rect', { class: 'cell bank', x: x + 14, y: y0, width: 130, height: 36 }));
+    T(x + 79, y0 + 16, 'PRIMASK', 'cellt c'); T(x + 79, y0 + 29, '[0]  rst 0', 'cellt s', 'middle');
+    g.append(el('rect', { class: 'cell bank', x: x + 156, y: y0, width: 170, height: 36 }));
+    T(x + 241, y0 + 16, 'IPSR', 'cellt c'); T(x + 241, y0 + 29, '[5:0]  rst 0 (0 = Thread)', 'cellt s', 'middle');
+    T(x + w / 2, y0 + 54, 'handler_mode = IPSR != 0   MRS: T reads 0', 'cellt s', 'middle');
+  }
+  if (b.shape === 'reg' || b.shape === 'rf' || b.shape === 'sregs') g.append(el('path', { class: 'clk', d: `M${x} ${y + h - 18} L${x + 10} ${y + h - 10} L${x} ${y + h - 2}` }));
+  const small = b.shape === 'adder' || b.shape === 'and';
+  const ty = small ? y - 20 : b.shape === 'alu' ? y + 22 : y + 21;
+  const t = el('text', { class: 'ttl', x: x + (small ? 0 : 12), y: ty }); t.textContent = b.title; g.append(t);
+  const sub = el('text', { class: 'sub', x: x + (small ? 0 : 12), y: ty + 14 }); sub.textContent = b.file; g.append(sub);
+  b.ins.filter(p => !b.sel.includes(p)).forEach(p => {
+    const q = b.pin[p];
+    g.append(el('circle', { class: 'dot', cx: q.x, cy: q.y, r: 3.5 }));
+    if (!small) { const l = el('text', { class: 'pl', x: q.x + 9, y: q.y + 4 }); l.textContent = p; g.append(l); }
+  });
+  b.sel.forEach(p => {
+    const q = b.pin[p];
+    g.append(el('circle', { class: 'dot selp', cx: q.x, cy: q.y, r: 3.5 }));
+    const l = el('text', { class: 'pl s', x: q.x, y: q.y - (b.shape === 'mux' || b.shape === 'alu' ? 12 : 8), 'text-anchor': 'middle' }); l.textContent = p; g.append(l);
+  });
+  b.outs.forEach(p => {
+    const q = b.pout[p];
+    g.append(el('circle', { class: 'dot', cx: q.x, cy: q.y, r: 3.5 }));
+    if (!small) { const l = el('text', { class: 'pl', x: q.x - 9, y: q.y + 4, 'text-anchor': 'end' }); l.textContent = p; g.append(l); }
+  });
+  g.addEventListener('mouseenter', () => focusWires(wires.filter(o => o.w.sb === b.id || o.w.db === b.id), b.id));
+  g.addEventListener('mouseleave', () => { if (!selected) clearFocus(); else focusSel(); });
+  g.addEventListener('click', ev => { ev.stopPropagation(); select(b.id); });
+  blkG.append(g); bg[b.id] = g;
+});
+
+let selected = null;
+function focusWires(list, bid) {
+  const set = new Set(list);
+  wires.forEach(o => { const on = set.has(o); o.path.classList.toggle('on', on); o.path.classList.toggle('dim', !on); o.lbl.classList.toggle('on', on); });
+  if (bid) { const nb = new Set([bid]); list.forEach(o => { nb.add(o.w.sb); nb.add(o.w.db); }); Object.entries(bg).forEach(([k, g]) => g.classList.toggle('dim', !nb.has(k))); }
+}
+function clearFocus() { wires.forEach(o => { o.path.classList.remove('on', 'dim'); o.lbl.classList.remove('on'); }); Object.values(bg).forEach(g => g.classList.remove('dim')); }
+function focusSel() { if (selected) focusWires(wires.filter(o => o.w.sb === selected || o.w.db === selected), selected); }
+function select(id) {
+  selected = id;
+  Object.entries(bg).forEach(([k, g]) => g.classList.toggle('sel', k === id));
+  focusSel(); panel(id);
+}
+svg.addEventListener('click', () => { selected = null; Object.values(bg).forEach(g => g.classList.remove('sel')); clearFocus(); panel(null); });
+
+function panel(id) {
+  const p = document.getElementById('panel');
+  if (!id) {
+    p.innerHTML = '<h2>ARMv6-M CPU: exceptions and interrupts</h2><div class="file">rtl/cpu/cpu_core.sv &middot; rtl/top_level.sv</div>' +
+      '<p>Click a module to inspect its connections, widths and state. Hover a wire to see every signal on it with its width. Scroll to zoom, drag to pan. Clock and reset wires are omitted: logic is clocked by <b>clock</b> with an active-low <b>reset_n</b>.</p>' +
+      '<h3>Where exceptions are taken</h3><p>In <b>EX</b>, once older memory work has drained. The instruction in EX is dropped and younger work is flushed; IF and ID are held while the exception unit runs. Load/store faults arrive later and squash everything younger. Interrupts are taken in front of a normal instruction, which runs after the return.</p>' +
+      '<h3>Entry and return</h3><p><b>exception_controller</b> chooses the exception; <b>exception_unit</b> reads the vector, pushes or pops the 8-word frame through <b>exception_mem_port</b>, and writes registers, SP, SPSEL, IPSR and flags.</p>' +
+      '<h3>Pipeline</h3><p>EX operands forward from EX/MEM or WB. B and BL redirect from ID; other branches from EX. Loads wait in WB for their data; stores to mapped addresses do not. flags_forwarding.sv and sequencer.sv are in the repository but cpu_core does not instantiate them.</p>' +
+      '<h3>Bus and address map</h3><p>Fetch and data share one AHB-Lite manager, data first. An ERROR response becomes a HardFault.</p>' +
+      '<table><tr><td class="k">0x0000_0000</td><td>Code base</td></tr><tr><td class="k">0x2000_0000</td><td>SRAM base</td></tr><tr><td class="k">0x4000_1000</td><td>LED register</td></tr><tr><td class="k">0x4000_2000</td><td>Counter read</td></tr><tr><td class="k">0x4000_2004</td><td>Counter clear (write)</td></tr><tr><td class="k">0x4000_2008</td><td>Counter COMPARE</td></tr><tr><td class="k">0x4000_200C</td><td>Counter STATUS</td></tr><tr><td class="k">0xE000_E010</td><td>SysTick (inside the core)</td></tr></table>' + extraDefault();
+    return;
+  }
+  const b = blocks[id];
+  const fromTo = (dir) => {
+    const rows = [];
+    b[dir === 'in' ? 'ins' : 'outs'].forEach(port => {
+      const ws = wires.filter(o => dir === 'in' ? (o.w.db === id && o.w.dp === port) : (o.w.sb === id && o.w.sp === port));
+      const hh = hangs.filter(h => h.b === id && h.p === port && h.hang === dir);
+      hh.forEach(h => rows.push('<tr><td class="k">' + (ws.length ? '' : port) + '</td><td class="open">OPEN: ' + h.label + '</td></tr>'));
+      if (!ws.length && !hh.length) rows.push('<tr><td class="k">' + port + '</td><td class="hint">' + (dir === 'in' ? 'clock / tied off' : 'not connected / unused') + '</td></tr>');
+      ws.forEach((o, i) => {
+        const other = dir === 'in' ? blocks[o.w.sb].title + '.' + o.w.sp : blocks[o.w.db].title + '.' + o.w.dp;
+        rows.push('<tr><td class="k">' + (i ? '' : port) + '</td><td>' + (dir === 'in' ? '&larr; ' : '&rarr; ') + other + '<br><span class="hint">' + o.w.sigs.map(s => s[0] + ' [' + s[1] + ']').join('<br>') + '</span></td></tr>');
+      });
+    });
+    return rows.join('');
+  };
+  p.innerHTML = '<h2>' + b.title + '</h2><div class="file">' + b.file + '</div><p>' + b.desc + '</p>' +
+    (b.ins.length ? '<h3>Inputs</h3><table>' + fromTo('in') + '</table>' : '') +
+    (b.outs.length ? '<h3>Outputs</h3><table>' + fromTo('out') + '</table>' : '') +
+    (b.fields && b.fields.length ? '<h3>Contents / state</h3><table>' + b.fields.map(f => '<tr><td class="k">' + f[0] + '</td><td>[' + f[1] + ']' + (f[2] ? ' <span class="hint">' + f[2] + '</span>' : '') + '</td></tr>').join('') + '</table>' : '');
+}
+panel(null);
+
+// tooltip
+const tipEl = document.getElementById('tip');
+function tip(ev, html) {
+  if (!ev) { tipEl.style.display = 'none'; return; }
+  if (html) tipEl.innerHTML = html;
+  const r = document.getElementById('stage').getBoundingClientRect();
+  tipEl.style.display = 'block'; tipEl.style.left = (ev.clientX - r.left + 14) + 'px'; tipEl.style.top = (ev.clientY - r.top + 14) + 'px';
+}
+
+// pan / zoom
+let view = { x: 0, y: 0, k: 1 };
+const apply = () => root.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.k})`);
+function fit() {
+  const r = svg.getBoundingClientRect();
+  const x0 = 0, y0 = top0, w = maxX + 60, h = bandH;
+  view.k = Math.min(r.width / w, r.height / h) * 0.98;
+  view.x = (r.width - w * view.k) / 2 - x0 * view.k; view.y = (r.height - h * view.k) / 2 - y0 * view.k; apply();
+}
+function zoomAt(f, cx, cy) { const nk = Math.min(4, Math.max(0.1, view.k * f)); view.x = cx - (cx - view.x) * nk / view.k; view.y = cy - (cy - view.y) * nk / view.k; view.k = nk; apply(); }
+svg.addEventListener('wheel', e => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+let drag = null;
+svg.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; });
+window.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) { drag.moved = true; document.getElementById('stage').classList.add('dragging'); } if (drag.moved) { view.x = drag.vx + dx; view.y = drag.vy + dy; apply(); } });
+window.addEventListener('pointerup', () => { document.getElementById('stage').classList.remove('dragging'); setTimeout(() => drag = null, 0); });
+svg.addEventListener('click', e => { if (drag && drag.moved) e.stopImmediatePropagation(); }, true);
+const mid = () => { const r = svg.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
+document.getElementById('zin').onclick = () => zoomAt(1.25, ...mid());
+document.getElementById('zout').onclick = () => zoomAt(0.8, ...mid());
+document.getElementById('fit').onclick = fit;
+window.addEventListener('keydown', e => { if (e.key === '+' || e.key === '=') zoomAt(1.25, ...mid()); else if (e.key === '-') zoomAt(0.8, ...mid()); else if (e.key === '0') fit(); });
+window.addEventListener('resize', fit);
+document.getElementById('theme').onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const dark = cur ? cur === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+};
+fit();
+</script>
+</body>
+</html>
